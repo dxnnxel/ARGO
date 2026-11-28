@@ -14,7 +14,7 @@ if (!isset($_SESSION["user_id"]) || !in_array($_SESSION["user_role"] ?? "", ["co
           <link rel="stylesheet" href="">
           <meta charset="UTF-8">
           <meta name="viewport" content="width=device-width, initial-scale=1.0">
-          <link rel="stylesheet" href="argo.css?v=2">
+          <link rel="stylesheet" href="argo.css?v=3">
           <link rel="stylesheet" href="modal.css">
     <link rel="stylesheet" href="responsive.css">
           <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
@@ -46,11 +46,17 @@ if (!isset($_SESSION["user_id"]) || !in_array($_SESSION["user_role"] ?? "", ["co
                 </a>
              </li>
              <li>
-                <a href="approval.html">
+                <a href="approval.php">
                 <i class="fas fa-file-alt fa-outline"></i>  
                 <span>Grade Approval</span>
                 </a>
              </li> 
+             <li>
+                <a href="logout.php">
+                    <i class="fas fa-sign-out-alt"></i>
+                    <span>Log out</span>
+                </a>
+            </li>
 
             </ul>
              </div>

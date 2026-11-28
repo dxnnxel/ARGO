@@ -24,7 +24,7 @@ if ($name === '') $name = 'Student';
           <link rel="stylesheet" href="">
           <meta charset="UTF-8">
           <meta name="viewport" content="width=device-width, initial-scale=1.0">
-          <link rel="stylesheet" href="argo.css?v=2">
+          <link rel="stylesheet" href="argo.css?v=3">
     <link rel="stylesheet" href="responsive.css">
           <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
          </head>
@@ -64,11 +64,12 @@ if ($name === '') $name = 'Student';
                 <span>Grades</span>
                 </a>
              </li> 
-             <li>
+              <li>
                 <a href="logout.php">
-                <span>  &larr; Log Out</span>
+                    <i class="fas fa-sign-out-alt"></i>
+                    <span>Log out</span>
                 </a>
-              </li>
+            </li>
        
        
             </ul>

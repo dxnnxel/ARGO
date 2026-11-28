@@ -14,12 +14,12 @@ if (!isset($_SESSION["user_id"]) || !in_array($_SESSION["user_role"] ?? "", ["co
           <link rel="stylesheet" href="">
           <meta charset="UTF-8">
           <meta name="viewport" content="width=device-width, initial-scale=1.0">
-          <link rel="stylesheet" href="argo.css?v=2">
+          <link rel="stylesheet" href="argo.css?v=3">
     <link rel="stylesheet" href="responsive.css?v=2">
           <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
          </head>
          <body>
-                <!--sidebar-->
+        <!--sidebar-->
         <div class="sidebar">
         <!--profile-->
         <div class="brand">
@@ -46,14 +46,17 @@ if (!isset($_SESSION["user_id"]) || !in_array($_SESSION["user_role"] ?? "", ["co
             </a>
        </li>
         <li>
-            <a href="approval.html">
+            <a href="approval.php">
             <i class="fas fa-file-alt fa-outline"></i>  
             <span> Grade Approval</span>
             </a>
        </li> 
-        <li>  
-            <a href="logout.php">Log out</a>
-        </li>
+       <li>
+                <a href="logout.php">
+                    <i class="fas fa-sign-out-alt"></i>
+                    <span>Log out</span>
+                </a>
+       </li>
      
     </ul>
   </div>
@@ -108,7 +111,7 @@ if (!isset($_SESSION["user_id"]) || !in_array($_SESSION["user_role"] ?? "", ["co
                 <td>BSCS</td>
                 <td class="sg-bold">5/28/2026</td>
                 <td>BSCS-2B</td>
-                <td class="sg-center"><a href="approval.html" class="sg-btn-review">REVIEW</a></td>
+                <td class="sg-center"><a href="approval.php" class="sg-btn-review">REVIEW</a></td>
               </tr>
               <tr>
                 <td>100009</td>
@@ -116,7 +119,7 @@ if (!isset($_SESSION["user_id"]) || !in_array($_SESSION["user_role"] ?? "", ["co
                 <td>BSCS</td>
                 <td class="sg-bold">5/31/2026</td>
                 <td>BSCS-1B</td>
-                <td class="sg-center"><a href="approval.html" class="sg-btn-review">REVIEW</a></td>
+                <td class="sg-center"><a href="approval.php" class="sg-btn-review">REVIEW</a></td>
               </tr>
               <tr>
                 <td>100021</td>
@@ -124,7 +127,7 @@ if (!isset($_SESSION["user_id"]) || !in_array($_SESSION["user_role"] ?? "", ["co
                 <td>BSCS</td>
                 <td class="sg-bold">5/31/2026</td>
                 <td>BSCS-2C</td>
-                <td class="sg-center"><a href="approval.html" class="sg-btn-review">REVIEW</a></td>
+                <td class="sg-center"><a href="approval.php" class="sg-btn-review">REVIEW</a></td>
               </tr>
               <tr class="sg-selected">
                 <td><span class="sg-id-with-dot">100001</span></td>
@@ -132,7 +135,7 @@ if (!isset($_SESSION["user_id"]) || !in_array($_SESSION["user_role"] ?? "", ["co
                 <td>BSCS</td>
                 <td>5/31/2026</td>
                 <td>BSCS-2B</td>
-                <td class="sg-center"><a href="approval.html" class="sg-link-view">VIEW</a></td>
+                <td class="sg-center"><a href="approval.php" class="sg-link-view">VIEW</a></td>
               </tr>
               <tr>
                 <td>100001</td>
@@ -140,7 +143,7 @@ if (!isset($_SESSION["user_id"]) || !in_array($_SESSION["user_role"] ?? "", ["co
                 <td>BSCS</td>
                 <td class="sg-bold">5/31/2026</td>
                 <td>BSCS-3B</td>
-                <td class="sg-center"><a href="approval.html" class="sg-btn-review">REVIEW</a></td>
+                <td class="sg-center"><a href="approval.php" class="sg-btn-review">REVIEW</a></td>
               </tr>
               <tr>
                 <td>100004</td>
@@ -148,7 +151,7 @@ if (!isset($_SESSION["user_id"]) || !in_array($_SESSION["user_role"] ?? "", ["co
                 <td>BSCS</td>
                 <td class="sg-bold">5/31/2026</td>
                 <td>BSCS-3A</td>
-                <td class="sg-center"><a href="approval.html" class="sg-btn-review">REVIEW</a></td>
+                <td class="sg-center"><a href="approval.php" class="sg-btn-review">REVIEW</a></td>
               </tr>
               <tr>
                 <td>100005</td>
@@ -156,7 +159,7 @@ if (!isset($_SESSION["user_id"]) || !in_array($_SESSION["user_role"] ?? "", ["co
                 <td>BSCS</td>
                 <td class="sg-bold">5/31/2026</td>
                 <td>BSCS-1B</td>
-                <td class="sg-center"><a href="approval.html" class="sg-btn-review">REVIEW</a></td>
+                <td class="sg-center"><a href="approval.php" class="sg-btn-review">REVIEW</a></td>
               </tr>
               <tr>
                 <td>100006</td>
@@ -164,7 +167,7 @@ if (!isset($_SESSION["user_id"]) || !in_array($_SESSION["user_role"] ?? "", ["co
                 <td>BSCS</td>
                 <td class="sg-bold">5/27/2026</td>
                 <td>BSCS-2A</td>
-                <td class="sg-center"><a href="approval.html" class="sg-btn-review">REVIEW</a></td>
+                <td class="sg-center"><a href="approval.php" class="sg-btn-review">REVIEW</a></td>
               </tr>
             </tbody>
           </table>

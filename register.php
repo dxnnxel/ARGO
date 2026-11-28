@@ -9,8 +9,11 @@ $error = "";
 
 /* ALREADY LOGGED IN */
 
-header("Location: " . homePageForRole($user["role"]));
-exit;
+
+if (isset($_SESSION["user"])) {
+    header("Location: " . homePageForRole($_SESSION["user"]["role"]));
+    exit;
+}
 
 /* REGISTER */
 

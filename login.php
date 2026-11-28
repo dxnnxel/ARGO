@@ -531,6 +531,7 @@ if (
                         <span>
                             No account yet?
                             <?php
+                            $loginAs = $_POST["role"] ?? "student";
                             $registerLinks = [
                               "student"     => "register.php",
                               "instructor"  => "register_roles.php?role=instructor",

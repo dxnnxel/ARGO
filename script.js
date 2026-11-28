@@ -1,83 +1,7 @@
 /* ARGO shared grade logic - used by input-grades.html and list.html */
-window.ARGO = (function () {
-  var KEY = 'argo_grades';
 
-  var FIELDS = ['attendance', 'midquiz', 'midactivities', 'midexam', 'fquiz', 'factivities', 'fexam'];
 
-  // Highest score allowed per field (attendance is out of 100, everything else out of 10)
-  var MAX = {
-    attendance: 100,
-    midquiz: 10, midactivities: 10, midexam: 10,
-    fquiz: 10, factivities: 10, fexam: 10
-  };
-
-  // Remarks use the final grade: 3.00 or better = Passed
-  var PASSING_GRADE = 3.00;
-
-  // ---- Grade scale (shared by midterm and final) ----
-  function toGradePoint(pct) {
-    if (pct >= 97) return 1.00;
-    if (pct >= 95) return 1.25;
-    if (pct >= 92) return 1.50;
-    if (pct >= 89) return 1.75;
-    if (pct >= 85) return 2.00;
-    if (pct >= 82) return 2.25;
-    if (pct >= 77) return 2.50;
-    if (pct >= 75) return 2.75;
-    if (pct >= 70) return 3.00;
-    return 5.00;
-  }
-
-  function num(v) {
-    if (v === '' || v === null || v === undefined) return null;
-    var n = parseFloat(v);
-    return isNaN(n) ? null : n;
-  }
-
-  // Computes one term (prefix = 'mid' or 'f') and returns the grade point.
-  // Returns null if any score for that term is still blank.
-  function computeTerm(rec, prefix) {
-    var att = num(rec.attendance);
-    var q   = num(rec[prefix + 'quiz']);
-    var a   = num(rec[prefix + 'activities']);
-    var e   = num(rec[prefix + 'exam']);
-    if (att === null || q === null || a === null || e === null) return null;
-
-    var attendance = (att / 100) * 20;
-    var quiz       = (q / 10) * 25;
-    var activities = (a / 10) * 30;
-    var exam       = (e / 10) * 25;
-    return toGradePoint(attendance + quiz + activities + exam);
-  }
-
-  function compute(rec) {
-    rec = rec || {};
-    var mid = computeTerm(rec, 'mid');
-    var fin = computeTerm(rec, 'f');
-    var remarks = fin === null ? 'Pending' : (fin <= PASSING_GRADE ? 'Passed' : 'Failed');
-    return { midGrade: mid, fGrade: fin, remarks: remarks };
-  }
-
-  function loadAll() {
-    try { return JSON.parse(localStorage.getItem(KEY)) || {}; }
-    catch (e) { return {}; }
-  }
-
-  function saveAll(data) {
-    try { localStorage.setItem(KEY, JSON.stringify(data)); return true; }
-    catch (e) { return false; }
-  }
-
-  return {
-    FIELDS: FIELDS,
-    MAX: MAX,
-    PASSING_GRADE: PASSING_GRADE,
-    toGradePoint: toGradePoint,
-    compute: compute,
-    loadAll: loadAll,
-    saveAll: saveAll
-  };
-})();
+  
  // Tab switching
   document.querySelectorAll('.gr-tab').forEach(tab => {
     tab.addEventListener('click', () => {
@@ -98,10 +22,7 @@ window.ARGO = (function () {
   
     //ring percentages
   // One listener handles typing in ANY row (no onclick/oninput needed in the HTML)
-document.addEventListener('input', e => {
-    const row = e.target.closest('tr[data-student]');
-    if (row && e.target.dataset.field) updateRow(row);
-});
+
   const ring = document.querySelector('.ring');
 if  (ring){
   const bar = ring.querySelector('.progress');
@@ -306,7 +227,7 @@ initStudentFilters();
     const roleTabs    = document.querySelectorAll(".role-tab");
     const submitLabel = document.getElementById("submitLabel");
     const loginAs     = document.getElementById("loginAs");
-
+    const registerLink = document.getElementById("registerLink");
     if(roleTabs.length && submitLabel && loginAs){
 
 

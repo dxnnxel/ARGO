@@ -14,12 +14,11 @@ img, svg { max-width: 100%; }
     box-sizing: border-box;
 }
 body{
-    background:#F4F5F6;
+    background:#EEF4F0;
     margin: 0;
     padding: 0px;
     display: flex;
     min-height: 100vh;
-
 }
 
 .sidebar{
@@ -2349,39 +2348,54 @@ dialog.argo-dialog .warn{margin:4px 0 12px;padding:10px 12px;border-radius:10px;
         .stat .value { font-size: 30px; font-weight: 700; color: var(--ad-green-dark); margin: 2px 0; }
         .stat .note { font-size: 12px; color: var(--ad-green); }
 
-        /* Activity + roles */
-        .two-col { display: grid; grid-template-columns: 1.55fr 1fr; gap: 16px; margin-bottom: 24px; }
-        .panel-head { padding: 22px 24px 18px; border-bottom: 1px solid var(--ad-line); }
-        .panel-head a { font-size: 13px; font-weight: 600; color: var(--ad-green-dark); text-decoration: none; }
-        .activity-item { display: flex; gap: 16px; align-items: center; padding: 18px 24px; border-bottom: 1px solid var(--ad-line); }
-        .activity-item:last-child { border-bottom: 0; }
-        .activity-item .text { flex: 1; min-width: 0; }
-        .activity-item .title { font-size: 14px; margin-bottom: 3px; }
-        .activity-item .desc { font-size: 12px; color: var(--ad-muted); }
-        .activity-item .time { font-size: 12px; color: var(--ad-muted); white-space: nowrap; }
-
-        .roles-body { padding: 22px 24px 24px; }
-        .role-row { margin-bottom: 18px; }
-        .role-row .line { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 8px; }
-        .role-row .line b { font-weight: 700; }
-        .bar { height: 7px; background: #e9eeeb; border-radius: 99px; overflow: hidden; }
-        .bar span { display: block; height: 100%; background: linear-gradient(90deg, var(--ad-green), #62a587); border-radius: 99px; }
-        .manage-btn {
-            display: flex; justify-content: center; align-items: center; gap: 10px; margin-top: 8px; padding: 14px;
-            background: var(--ad-bg); border: 1px solid var(--ad-line); border-radius: 10px;
-            color: var(--ad-green-dark); font-size: 13px; font-weight: 600; text-decoration: none;
-        }
+       
+        
         .manage-btn:hover { background: var(--ad-green-soft); }
+        
+        .admin-shell { width:100%; flex:1 1 auto; }
+        .admin-main { flex:1 1 0; min-width:0; }
 
-        /* System health */
-        .health { padding: 22px 24px; display: flex; justify-content: space-between; align-items: center; gap: 20px; flex-wrap: wrap; }
-        .health-title { display: flex; align-items: center; gap: 14px; }
-        .dot { width: 10px; height: 10px; border-radius: 50%; background: #2fae6d; box-shadow: 0 0 0 4px #d7f0e2; }
-        .health-meta { display: flex; gap: 0; }
-        .health-meta div { padding: 0 26px; border-left: 1px solid var(--ad-line); font-size: 13px; }
-        .health-meta small { display: block; color: var(--ad-muted); font-size: 11px; margin-bottom: 4px; }
-        .health-meta strong { font-weight: 600; }
+        #user-management { margin-top:24px; background:#fff; border:1px solid #dcebe3; border-radius:16px; overflow:hidden; box-sizing:border-box; width:100%; }
+        #user-management * { box-sizing:border-box; }
+        #user-management .um-top { padding:18px 20px 4px; }
+        #user-management .um-top h3 { margin:0; font-size:16px; color:#1b2e25; }
+        #user-management .um-top p { margin:4px 0 0; font-size:12px; color:#6b8076; }
+        #user-management .um-toolbar { display:flex; align-items:center; gap:12px; padding:14px 20px 16px; flex-wrap:wrap; }
+        #user-management .um-search { position:relative; flex:1 1 260px; max-width:420px; }
+        #user-management .um-search i { position:absolute; left:14px; top:50%; transform:translateY(-50%); color:#7b8f85; font-size:12px; }
+        #user-management .um-search input,
+        #user-management .um-toolbar select { height:42px; border:1px solid #dcebe3; border-radius:8px; background:#f5f8f6; font:inherit; font-size:13px; color:#1f3a2e; outline:none; margin:0; }
+        #user-management .um-search input { width:100%; padding:0 14px 0 38px; }
+        #user-management .um-toolbar select { width:auto; padding:0 12px; background:#fff; }
+        #user-management .um-search input:focus,
+        #user-management .um-toolbar select:focus { border-color:#2a6b4c; box-shadow:0 0 0 3px rgba(42,107,76,.15); }
+        #user-management .um-count { margin-left:auto; font-size:11px; color:#7b8f85; }
 
+        #user-management .um-scroll { overflow-x:auto; }
+        #user-management .um-grid { min-width:780px; }
+        #user-management .um-row { display:grid; grid-template-columns:2.4fr 1.1fr 1fr 1fr 1.4fr .9fr; align-items:center; column-gap:12px; padding:14px 20px; border-top:1px solid #e6efe9; font-size:12px; color:#3d5247; background:#fff; }
+        #user-management .um-row.um-head { background:#edf5f0; border-top:1px solid #dcebe3; padding-top:12px; padding-bottom:12px; font-size:10px; letter-spacing:.12em; text-transform:uppercase; color:#5c7266; font-weight:600; }
+        #user-management .um-row:not(.um-head):hover { background:#fafcfb; }
+        #user-management .um-id { font-size:12px; }
+
+        #user-management .um-user { display:flex; align-items:center; gap:12px; min-width:0; }
+        #user-management .um-avatar { width:34px; height:34px; border-radius:8px; background:#e3f1e9; color:#1f5d3f; font-size:11px; font-weight:600; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+        #user-management .um-name { font-size:12px; font-weight:600; color:#1b2e25; }
+        #user-management .um-email { font-size:10px; color:#7b8f85; margin-top:2px; overflow:hidden; text-overflow:ellipsis; }
+
+        #user-management .um-pill { display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:999px; font-size:10px; font-weight:500; justify-self:start; }
+        #user-management .role-student     { background:#e8f0fb; color:#2f5d9e; }
+        #user-management .role-instructor  { background:#e3f1e9; color:#1f5d3f; }
+        #user-management .role-coordinator { background:#fff1dd; color:#a8620f; }
+        #user-management .st-active   { background:#e3f6ea; color:#1f7a45; }
+        #user-management .st-inactive { background:#fbe9ea; color:#b0434a; }
+        #user-management .st-active::before, #user-management .st-inactive::before { content:""; width:6px; height:6px; border-radius:50%; background:currentColor; }
+
+        #user-management form { margin:0; }
+        #user-management .um-btn { background:#fff; border:1px solid #cfe0d6; border-radius:6px; padding:6px 10px; font:inherit; font-size:10px; font-weight:500; color:#1f5d3f; cursor:pointer; width:auto; }
+        #user-management .um-btn:hover { background:#edf5f0; }
+        #user-management .um-btn:focus-visible { outline:2px solid #2a6b4c; outline-offset:2px; }
+        #user-management .um-empty { display:none; padding:36px 20px; text-align:center; color:#7b8f85; font-size:13px; border-top:1px solid #e6efe9; }
         @media (max-width: 1100px) {
             .portal-grid, .stat-grid { grid-template-columns: repeat(2, 1fr); }
             .two-col { grid-template-columns: 1fr; }

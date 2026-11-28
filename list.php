@@ -3,11 +3,16 @@ session_start();
 require_once 'db.php';          // your existing mysqli connection ($conn)
 
 /* ---------- settings ---------- */
-$ENFORCE_ROLE = false;           // only users with role 'administrator' may open this page
+$ENFORCE_ROLE = false;           // only users with role 'instructor' may open this page
 const PASSING = 75;            
 const WEIGHTS = ['attendance' => 0.10, 'quiz' => 0.20, 'activity' => 0.30, 'exam' => 0.40];
 const CATEGORY_ORDER = ['quiz', 'activity', 'exam'];
-const CATEGORY_LABEL = ['quiz' => 'QUIZ', 'activity' => 'ACTIVITY', 'exam' => 'EXAM'];
+const CATEGORY_LABEL = ['quiz' => 'QUIZ', 'activity' => 'ACTIVITY', 'group' => 'GROUP ACT', 'exam' => 'EXAM'];
+const GRADE_SCALE = [97 => 1.00, 95 => 1.25, 92 => 1.50, 89 => 1.75, 85 => 2.00,
+                     82 => 2.25, 77 => 2.50, 75 => 2.75, 70 => 3.00];
+
+if (!$conn->query("SHOW COLUMNS FROM activities LIKE 'is_group'")->num_rows)   // 0 = individual activity, 1 = group activity
+    $conn->query('ALTER TABLE activities ADD COLUMN is_group TINYINT(1) NOT NULL DEFAULT 0');
 
 if (!isset($_SESSION['user_id'])) { header('Location: login.php'); exit; }
 $userId = (int) $_SESSION['user_id'];
@@ -33,9 +38,10 @@ $parts = preg_split('/\s+/', $instrName);
 $initials = strtoupper(substr($parts[0], 0, 1) . substr(end($parts), 0, 1));
 
 /* ---------- which subject ---------- */
-$subjectId = (int) ($_GET['subject_id'] ?? $_POST['subject_id'] ?? 1);
-$subject = run($conn, 'SELECT * FROM subjects WHERE id = ?', 'i', [$subjectId])[0] ?? null;
-if (!$subject) { http_response_code(404); exit('Subject not found'); }
+$subjectId = (int) ($_GET['subject_id'] ?? $_POST['subject_id'] ?? $_SESSION['subject_id'] ?? 0);
+$subject = $subjectId ? (run($conn, 'SELECT * FROM subjects WHERE id = ?', 'i', [$subjectId])[0] ?? null) : null;
+if (!$subject) { header('Location: index.php'); exit; }   
+$_SESSION['subject_id'] = $subjectId;                    
 
 $_SESSION['csrf'] = $_SESSION['csrf'] ?? bin2hex(random_bytes(16));
 
@@ -58,11 +64,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } else { $msg = 'Invalid activity details.'; }
 
     } elseif ($action === 'remove_activity') {
-        run($conn, 'DELETE FROM activities WHERE id = ? AND subject_id = ?', 'ii', [(int) ($_POST['activity_id'] ?? 0), $subjectId]);
+        run($conn, 'DELETE FROM activities WHERE id = ? AND subject_id = ? AND is_group = 0', 'ii', [(int) ($_POST['activity_id'] ?? 0), $subjectId]);
 
     } elseif ($action === 'save') {
         $maxById = [];
-        foreach (run($conn, 'SELECT id, max_score FROM activities WHERE subject_id = ?', 'i', [$subjectId]) as $a)
+        foreach (run($conn, 'SELECT id, max_score FROM activities WHERE subject_id = ? AND is_group = 0', 'i', [$subjectId]) as $a)
             $maxById[(int) $a['id']] = (float) $a['max_score'];
         $enrolled = [];
         foreach (run($conn, 'SELECT user_id FROM enrollments WHERE subject_id = ?', 'i', [$subjectId]) as $r)
@@ -98,7 +104,7 @@ $flash = $_SESSION['flash'] ?? '';
 unset($_SESSION['flash']);
 
 /* ---------- load the table data ---------- */
-$activities = run($conn, 'SELECT id, term, category, max_score FROM activities WHERE subject_id = ? ORDER BY id', 'i', [$subjectId]);
+$activities = run($conn, 'SELECT id, term, category, max_score, is_group FROM activities WHERE subject_id = ? ORDER BY id', 'i', [$subjectId]);
 
 // Everyone who joined this subject (enrollments row) shows here automatically.
 $students = run($conn, 'SELECT u.id AS user_id, u.email, e.attendance,
@@ -118,12 +124,17 @@ foreach (run($conn, 'SELECT s.activity_id, s.user_id, s.score FROM activity_scor
 /* ---------- grading ---------- */
 function termColumns(array $acts, string $term): array {
     $cols = [];
-    foreach (CATEGORY_ORDER as $cat) {
+    // 'group' = group activities (added from Group Settings); graded like activities, scores are read-only here
+    foreach (['quiz', 'activity', 'group', 'exam'] as $cat) {
         $n = 0;
         foreach ($acts as $a) {
-            if ($a['term'] === $term && $a['category'] === $cat) {
+            $isG = !empty($a['is_group']);
+            $match = $cat === 'group' ? ($a['category'] === 'activity' && $isG)
+                                      : ($a['category'] === $cat && !($cat === 'activity' && $isG));
+            if ($a['term'] === $term && $match) {
                 $n++;
-                $cols[] = ['id' => (int) $a['id'], 'category' => $cat, 'number' => $n, 'max' => (float) $a['max_score']];
+                $cols[] = ['id' => (int) $a['id'], 'category' => $cat, 'wcat' => $cat === 'group' ? 'activity' : $cat,
+                           'group' => $cat === 'group', 'number' => $n, 'max' => (float) $a['max_score']];
             }
         }
     }
@@ -134,7 +145,7 @@ function termGrade(array $cols, array $sc, $attendance): ?float {
     foreach (CATEGORY_ORDER as $cat) {
         $tot = 0; $n = 0;
         foreach ($cols as $c) {
-            if ($c['category'] !== $cat || !isset($sc[$c['id']])) continue;
+            if (($c['wcat'] ?? $c['category']) !== $cat || !isset($sc[$c['id']])) continue;
             $tot += $sc[$c['id']] / $c['max'] * 100; $n++;
         }
         if ($n) $parts[] = [$tot / $n, WEIGHTS[$cat]];
@@ -145,12 +156,26 @@ function termGrade(array $cols, array $sc, $attendance): ?float {
     foreach ($parts as $p) { $s += $p[0] * $p[1]; $w += $p[1]; }
     return $s / $w;
 }
+function gradeEquivalent(?float $pct): ?float {
+    if ($pct === null) return null;
+    foreach (GRADE_SCALE as $min => $eq) {
+        if ($pct >= $min) return $eq;
+    }
+    return 5.00;   // below 70
+}
+function fmtEq(?float $pct): string {
+    $eq = gradeEquivalent($pct);
+    return $eq === null ? '' : number_format($eq, 2);
+}
 function fmt(?float $v): string { return $v === null ? '' : number_format($v, 2); }
+
 function scoreCells(array $cols, array $sc, int $uid): void {
     foreach ($cols as $c) {
         if (isset($sc[$c['id']])) {
             // score already received: shown as plain text, no input, cannot be changed
             echo '<td>' . rtrim(rtrim(number_format($sc[$c['id']], 2, '.', ''), '0'), '.') . '</td>';
+        } elseif (!empty($c['group'])) {
+            echo '<td></td>';   // group activity: filled automatically when the group is graded
         } else {
             echo '<td><input class="score-input" data-lock="1" form="gradeForm" type="number" min="0" max="' . $c['max'] . '" step="any"'
                . ' name="score[' . $c['id'] . '][' . $uid . ']" value="" title="Max ' . $c['max'] . '"></td>';
@@ -179,7 +204,7 @@ $total = count($students);
 $pct = $total ? round($passed / $total * 100) : 0;
 $reviewed = $passed + $failed;
 $counts = ['midterm' => ['quiz' => 0, 'activity' => 0, 'exam' => 0], 'finals' => ['quiz' => 0, 'activity' => 0, 'exam' => 0]];
-foreach ($activities as $a) { $counts[$a['term']][$a['category']]++; }
+foreach ($activities as $a) { if (empty($a['is_group'])) $counts[$a['term']][$a['category']]++; }
 $scoreCount = [];
 foreach ($scores as $byAct) { foreach ($byAct as $aid => $v) { $scoreCount[$aid] = ($scoreCount[$aid] ?? 0) + 1; } }
 ?>
@@ -189,7 +214,7 @@ foreach ($scores as $byAct) { foreach ($byAct as $aid => $v) { $scoreCount[$aid]
         <title>ARGO</title>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <link rel="stylesheet" href="argo.css?v=2">
+        <link rel="stylesheet" href="argo.css?v=3">
         <link rel="stylesheet" href="responsive.css?v=2">
         <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
     </head>
@@ -214,10 +239,9 @@ foreach ($scores as $byAct) { foreach ($byAct as $aid => $v) { $scoreCount[$aid]
         </div>
       </div>
       <ul class="menu">
-        <li><a href="index.php"><i class="fas fa-book-open fa-outline"></i><span>My Classes</span></a></li>
-        <li><a href="list.php"><i class="fas fa-file-alt fa-outline"></i><span>Student List</span></a></li>
-        <li><a href="input-grades.html"><i class="fas fa-file-alt fa-book"></i><span>Input Grades</span></a></li>
-        <li><a href="logout.php">Log out</a></li>
+        <li><a href="list.php?subject_id=<?= $subjectId ?>"><i class="fas fa-file-alt fa-outline"></i><span>Student List</span></a></li>
+        <li><a href="groups.php?subject_id=<?= $subjectId ?>"><i class="fas fa-users"></i><span>Group Settings</span></a></li>
+        <li><a href="logout.php"><i class="fas fa-sign-out-alt"></i><span>Log out</span></a></li>
       </ul>
     </div>
 
@@ -290,9 +314,9 @@ foreach ($scores as $byAct) { foreach ($byAct as $aid => $v) { $scoreCount[$aid]
               <td><input class="score-input" form="gradeForm" type="number" min="0" max="100" step="any"
                          name="att[<?= $uid ?>]" value="<?= $s['attendance'] === null ? '' : (float) $s['attendance'] ?>"></td>
               <?php scoreCells($mid, $r['sc'], $uid); ?>
-              <td><?= fmt($r['mid']) ?></td>
+              <td><?= fmtEq($r['mid']) ?></td>
               <?php scoreCells($fin, $r['sc'], $uid); ?>
-              <td><?= fmt($r['overall']) ?></td>
+              <td><?= fmtEq($r['overall']) ?></td>
               <td class="remark-<?= strtolower($r['remark']) ?>"><?= $r['remark'] ?></td>
             </tr>
           <?php endforeach; ?>
@@ -314,13 +338,16 @@ foreach ($scores as $byAct) { foreach ($byAct as $aid => $v) { $scoreCount[$aid]
         </ul>
 
         <div class="subsum-actions">
-          <a href="input-grades.html" style="text-decoration: none;">
-            <button type="button" class="subsum-btn subsum-btn-approve"><i class="fas fa-pen"></i> INPUT GRADES</button>
+          <a href="groups.php?subject_id=<?= $subjectId ?>&open=add_activity" style="text-decoration: none;">
+            <button type="button" class="subsum-btn subsum-btn-approve"><i class="fas fa-users"></i> ADD GROUP ACTIVITIES</button>
           </a>
           <button type="button" id="btnAdd" class="subsum-btn subsum-btn-approve"><i class="fas fa-plus"></i> ADD ACTIVITIES</button>
           <button type="button" id="btnRemove" class="subsum-btn subsum-btn-return"><i class="far fa-remove"></i> REMOVE ACTIVITIES</button>
           <a href="" style="text-decoration: none;">
-            <button type="button" class="subsum-btn subsum-btn-back">&larr; Submit</button>
+            <button type="button" class="subsum-btn subsum-btn-submit">&larr; Submit</button>
+          </a>
+          <a href="index.php" style="text-decoration: none;">
+            <button type="button" class="subsum-btn subsum-btn-back">&larr; Back to Classes</button>
           </a>
         </div>
 
@@ -394,7 +421,7 @@ foreach ($scores as $byAct) { foreach ($byAct as $aid => $v) { $scoreCount[$aid]
         </div>
         <div class="dlg-body">
           <?php $first = true; foreach (['midterm' => 'Midterms', 'finals' => 'Finals'] as $t => $tl):
-                  $cols = termColumns($activities, $t); if (!$cols) continue; ?>
+                  $cols = array_values(array_filter(termColumns($activities, $t), fn($c) => empty($c['group']))); if (!$cols) continue; ?>
             <p class="group-title"><?= $tl ?></p>
             <?php foreach ($cols as $c): $n = $scoreCount[$c['id']] ?? 0; ?>
               <label class="item">
