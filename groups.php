@@ -36,7 +36,7 @@ $subjectId = (int) ($_GET['subject_id'] ?? $_POST['subject_id'] ?? $_SESSION['su
 $subject = $subjectId ? (run($conn, 'SELECT * FROM subjects WHERE id = ?', 'i', [$subjectId])[0] ?? null) : null;
 if (!$subject) { header('Location: index.php'); exit; }   
 $_SESSION['subject_id'] = $subjectId;                
-    
+
 $_SESSION['csrf'] = $_SESSION['csrf'] ?? bin2hex(random_bytes(16));
 
 /* ---------- enrolled students (used to validate group members) ---------- */
@@ -210,7 +210,7 @@ $js = [
         </div>
       </div>
       <ul class="menu">
-        <li><a href="list.php"><i class="fas fa-book-open fa-outline"></i><span>Student List</span></a></li>
+        <li><a href="list.php"><i class="fas fa-file-alt fa-outline"></i><span>Student List</span></a></li>
         <li><a href="groups.php?subject_id=<?= $subjectId ?>"><i class="fas fa-users"></i><span>Group Settings</span></a></li>
         <li><a href="logout.php"><i class="fas fa-sign-out-alt"></i><span>Log out</span></a></li>
       </ul>
