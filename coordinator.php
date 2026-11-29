@@ -1,9 +1,71 @@
-    <?php
+<?php
 session_start();
+require_once 'db.php';
+
 if (!isset($_SESSION["user_id"]) || !in_array($_SESSION["user_role"] ?? "", ["coordinator", "administrator"], true)) {
     header("Location: login.php");
     exit;
 }
+$userId = (int) $_SESSION['user_id'];
+
+function run(mysqli $c, string $sql, string $types = '', array $p = []): array {
+    $st = $c->prepare($sql);
+    if ($types !== '') $st->bind_param($types, ...$p);
+    $st->execute();
+    $res = $st->get_result();
+    return $res ? $res->fetch_all(MYSQLI_ASSOC) : [];
+}
+function h($s): string { return htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8'); }
+
+/* ---------- submissions table (made once; safe to run every load) ---------- */
+$conn->query('CREATE TABLE IF NOT EXISTS submissions (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    subject_id INT NOT NULL,
+    instructor_id INT NOT NULL,
+    status VARCHAR(10) NOT NULL DEFAULT "pending",      -- pending | approved | returned
+    submitted_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    reviewed_by INT NULL,
+    reviewed_at DATETIME NULL,
+    remarks TEXT NULL
+) ENGINE=InnoDB AUTO_INCREMENT=100001');
+
+/* ---------- logged-in coordinator ---------- */
+$me = run($conn, 'SELECT COALESCE(ep.first_name, sp.first_name) AS first_name, COALESCE(ep.last_name, sp.last_name) AS last_name
+                    FROM users u
+                    LEFT JOIN employee_profiles ep ON ep.user_id = u.id
+                    LEFT JOIN student_profiles sp ON sp.user_id = u.id
+                   WHERE u.id = ?', 'i', [$userId])[0] ?? [];
+$name = trim(($me['first_name'] ?? '') . ' ' . ($me['last_name'] ?? '')) ?: 'Coordinator';
+$parts = preg_split('/\s+/', $name);
+$initials = strtoupper(substr($parts[0], 0, 1) . substr(end($parts), 0, 1));
+
+/* ---------- queue ---------- */
+$filter = in_array($_GET['status'] ?? '', ['pending', 'approved', 'returned'], true) ? $_GET['status'] : '';
+/* A coordinator sees only submissions from instructors of the SAME department (employee_profiles.department).
+   Administrators see everything, so they can inspect any queue. */
+$isAdmin = ($_SESSION['user_role'] ?? '') === 'administrator';
+$myDept  = trim(run($conn, 'SELECT department FROM employee_profiles WHERE user_id = ?', 'i', [$userId])[0]['department'] ?? '');
+$scope   = $isAdmin ? '' : ($myDept === '' ? ' AND 1 = 0' : ' AND LOWER(TRIM(ep.department)) = LOWER(?)');
+$scopeT  = ($isAdmin || $myDept === '') ? '' : 's';
+$scopeP  = ($isAdmin || $myDept === '') ? [] : [$myDept];
+
+$sql = 'SELECT sb.id, sb.status, sb.submitted_at, s.code, s.section,
+               TRIM(CONCAT(COALESCE(ep.first_name, ""), " ", COALESCE(ep.last_name, ""))) AS instructor
+          FROM submissions sb
+          JOIN subjects s ON s.id = sb.subject_id
+          LEFT JOIN employee_profiles ep ON ep.user_id = sb.instructor_id '
+     . 'WHERE 1 = 1 ' . $scope . ($filter !== '' ? ' AND sb.status = ? ' : '')
+     . 'ORDER BY (sb.status = "pending") DESC, sb.submitted_at DESC';
+$rows = $filter !== '' ? run($conn, $sql, $scopeT . 's', array_merge($scopeP, [$filter]))
+                       : run($conn, $sql, $scopeT, $scopeP);
+
+$counts = ['pending' => 0, 'approved' => 0, 'returned' => 0];
+foreach (run($conn, 'SELECT sb.status, COUNT(*) AS n FROM submissions sb
+                      LEFT JOIN employee_profiles ep ON ep.user_id = sb.instructor_id
+                     WHERE 1 = 1 ' . $scope . ' GROUP BY sb.status', $scopeT, $scopeP) as $r)
+    if (isset($counts[$r['status']])) $counts[$r['status']] = (int) $r['n'];
+$all = array_sum($counts);
+$done = $counts['approved'] + $counts['returned'];
 ?>
     <!DOCTYPE html>
     <html>
@@ -17,6 +79,15 @@ if (!isset($_SESSION["user_id"]) || !in_array($_SESSION["user_role"] ?? "", ["co
           <link rel="stylesheet" href="argo.css?v=3">
     <link rel="stylesheet" href="responsive.css?v=2">
           <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
+          <style>
+            .sg-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}
+            .sg-tabs a{padding:6px 14px;border-radius:99px;border:1px solid #cdd9d2;background:#fff;color:#1f5f45;font-size:12px;font-weight:600;text-decoration:none}
+            .sg-tabs a.on{background:#1b4d3a;border-color:#1b4d3a;color:#fff}
+            .sg-grades-table tbody tr[data-href]{cursor:pointer}
+            .sg-empty{text-align:center;padding:26px;color:#6b7f76}
+            .badge{display:inline-block;padding:2px 10px;border-radius:99px;font-size:11px;font-weight:600}
+            .badge.approved{background:#e3f4ea;color:#1f6b45}.badge.returned{background:#fdf3f2;color:#b3261e}
+          </style>
          </head>
          <body>
         <!--sidebar-->
@@ -34,8 +105,8 @@ if (!isset($_SESSION["user_id"]) || !in_array($_SESSION["user_role"] ?? "", ["co
         
        <div class="student_card">
         <div class="student_info">
-         <div class="initial">JO</div> 
-            <span>Joe Marlou Opella</span>
+         <div class="initial"><?= h($initials) ?></div> 
+            <span><?= h($name) ?></span>
         </div>
        </div>
            <ul class="menu">
@@ -45,12 +116,6 @@ if (!isset($_SESSION["user_id"]) || !in_array($_SESSION["user_role"] ?? "", ["co
             <span>Submission Queue</span>
             </a>
        </li>
-        <li>
-            <a href="approval.php">
-            <i class="fas fa-file-alt fa-outline"></i>  
-            <span> Grade Approval</span>
-            </a>
-       </li> 
        <li>
                 <a href="logout.php">
                     <i class="fas fa-sign-out-alt"></i>
@@ -72,7 +137,7 @@ if (!isset($_SESSION["user_id"]) || !in_array($_SESSION["user_role"] ?? "", ["co
           <div class="header-right">
             <div class="profile"><i class="far fa-user profile-icon"></i>
                <div class="profile-text"> 
-                <h1>Joe Marlou Opella</h1>
+                <h1><?= h($name) ?></h1>
                 <p>COORDINATOR</p>
               </div>
               <div class="bell-wrap">
@@ -87,17 +152,24 @@ if (!isset($_SESSION["user_id"]) || !in_array($_SESSION["user_role"] ?? "", ["co
          </div>
           <main class="sg-page">
     <h1 class="sg-page-title">SUBMITTED GRADES</h1>
- 
+
     <div class="sg-layout">
- 
+
       <!-- Table card -->
       <section class="sg-table-card">
+        <div class="sg-tabs" style="padding:14px 14px 0">
+          <a href="coordinator.php" class="<?= $filter === '' ? 'on' : '' ?>">All <?= $all ?></a>
+          <a href="coordinator.php?status=pending" class="<?= $filter === 'pending' ? 'on' : '' ?>">Pending <?= $counts['pending'] ?></a>
+          <a href="coordinator.php?status=approved" class="<?= $filter === 'approved' ? 'on' : '' ?>">Approved <?= $counts['approved'] ?></a>
+          <a href="coordinator.php?status=returned" class="<?= $filter === 'returned' ? 'on' : '' ?>">Returned <?= $counts['returned'] ?></a>
+        </div>
         <div class="sg-table-wrap">
           <table class="sg-grades-table">
             <thead>
               <tr>
                 <th>SUBMISSION ID</th>
                 <th>INSTRUCTOR</th>
+                <th>SUBJECT</th>
                 <th>PROGRAM</th>
                 <th>DATE</th>
                 <th>SECTION</th>
@@ -105,76 +177,37 @@ if (!isset($_SESSION["user_id"]) || !in_array($_SESSION["user_role"] ?? "", ["co
               </tr>
             </thead>
             <tbody>
-              <tr>
-                <td>100003</td>
-                <td class="sg-bold">Mr. Galoso</td>
-                <td>BSCS</td>
-                <td class="sg-bold">5/28/2026</td>
-                <td>BSCS-2B</td>
-                <td class="sg-center"><a href="approval.php" class="sg-btn-review">REVIEW</a></td>
+            <?php if (!$rows): ?>
+              <tr><td colspan="7" class="sg-empty">No submissions here yet.</td></tr>
+            <?php endif; ?>
+            <?php foreach ($rows as $r):
+                  $pending = $r['status'] === 'pending';
+                  $sect = (string) ($r['section'] ?? '');
+                  preg_match('/^[A-Za-z]+/', $sect, $m);
+                  $href = 'approval.php?submission_id=' . (int) $r['id']; ?>
+              <tr data-href="<?= h($href) ?>">
+                <td><?= (int) $r['id'] ?></td>
+                <td class="sg-bold"><?= h($r['instructor'] ?: 'Instructor') ?></td>
+                <td><?= h($r['code']) ?></td>
+                <td><?= h($m[0] ?? '—') ?></td>
+                <td class="sg-bold"><?= h(date('n/j/Y', strtotime($r['submitted_at']))) ?></td>
+                <td><?= h($sect !== '' ? $sect : '—') ?></td>
+                <td class="sg-center">
+                  <?php if ($pending): ?>
+                    <a href="<?= h($href) ?>" class="sg-btn-review">REVIEW</a>
+                  <?php else: ?>
+                    <span class="badge <?= h($r['status']) ?>"><?= $r['status'] === 'approved' ? 'Approved' : 'Returned' ?></span>
+                    <a href="<?= h($href) ?>" class="sg-link-view">VIEW</a>
+                  <?php endif; ?>
+                </td>
               </tr>
-              <tr>
-                <td>100009</td>
-                <td class="sg-bold">Mr. Flores</td>
-                <td>BSCS</td>
-                <td class="sg-bold">5/31/2026</td>
-                <td>BSCS-1B</td>
-                <td class="sg-center"><a href="approval.php" class="sg-btn-review">REVIEW</a></td>
-              </tr>
-              <tr>
-                <td>100021</td>
-                <td class="sg-bold">Ms. Veron</td>
-                <td>BSCS</td>
-                <td class="sg-bold">5/31/2026</td>
-                <td>BSCS-2C</td>
-                <td class="sg-center"><a href="approval.php" class="sg-btn-review">REVIEW</a></td>
-              </tr>
-              <tr class="sg-selected">
-                <td><span class="sg-id-with-dot">100001</span></td>
-                <td class="sg-bold">Mr. Hugo</td>
-                <td>BSCS</td>
-                <td>5/31/2026</td>
-                <td>BSCS-2B</td>
-                <td class="sg-center"><a href="approval.php" class="sg-link-view">VIEW</a></td>
-              </tr>
-              <tr>
-                <td>100001</td>
-                <td class="sg-bold">Mr. Hugo</td>
-                <td>BSCS</td>
-                <td class="sg-bold">5/31/2026</td>
-                <td>BSCS-3B</td>
-                <td class="sg-center"><a href="approval.php" class="sg-btn-review">REVIEW</a></td>
-              </tr>
-              <tr>
-                <td>100004</td>
-                <td class="sg-bold">Mr. Fowler</td>
-                <td>BSCS</td>
-                <td class="sg-bold">5/31/2026</td>
-                <td>BSCS-3A</td>
-                <td class="sg-center"><a href="approval.php" class="sg-btn-review">REVIEW</a></td>
-              </tr>
-              <tr>
-                <td>100005</td>
-                <td class="sg-bold">Mr. Right</td>
-                <td>BSCS</td>
-                <td class="sg-bold">5/31/2026</td>
-                <td>BSCS-1B</td>
-                <td class="sg-center"><a href="approval.php" class="sg-btn-review">REVIEW</a></td>
-              </tr>
-              <tr>
-                <td>100006</td>
-                <td class="sg-bold">Ms. Santos</td>
-                <td>BSCS</td>
-                <td class="sg-bold">5/27/2026</td>
-                <td>BSCS-2A</td>
-                <td class="sg-center"><a href="approval.php" class="sg-btn-review">REVIEW</a></td>
-              </tr>
+            <?php endforeach; ?>
             </tbody>
           </table>
         </div>
- 
+
         <div class="sg-table-footer">
-          <button type="button" class="sg-btn-outline">
+          <button type="button" class="sg-btn-outline" id="btnReviewSel">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
               <polyline points="14 2 14 8 20 8"/>
@@ -187,60 +220,52 @@ if (!isset($_SESSION["user_id"]) || !in_array($_SESSION["user_role"] ?? "", ["co
       </section>
     </div>
   </main>
-  
+
  <aside class="subsum-panel">
- 
+
     <!-- Title -->
     <div class="subsum-header">
       <i class="far fa-file-lines subsum-header-icon"></i>
       <h2 class="subsum-title">APPROVAL QUEUE STATISTICS</h2>
     </div>
- 
+
     <!-- Stats -->
     <ul class="subsum-stats">
       <li class="subsum-stat">
         <span class="subsum-stat-label">Total Pending approval:</span>
-        <span class="subsum-stat-value" id="sumTotal">18</span>
+        <span class="subsum-stat-value" id="sumTotal"><?= $counts['pending'] ?></span>
       </li>
       <li class="subsum-stat">
         <span class="subsum-stat-label">Total Approval Done:</span>
-        <span class="subsum-stat-value" id="sumPassed">5</span>
+        <span class="subsum-stat-value" id="sumPassed"><?= $done ?></span>
       </li>
     </ul>
- 
-    <!-- Actions 
-    <div class="subsum-actions">
-      <a href="input-grades.html" style="text-decoration: none;">
-      <button type="button" class="subsum-btn subsum-btn-approve">
-        <i class="fas fa-pen"></i>
-        INPUT GRADES
-      </button>
-      </a>
-      <a href="" style="text-decoration: none;">
-      <button type="button" class="subsum-btn subsum-btn-approve">
-        <i class="fas fa-plus"></i>
-        ADD ACTIVITIES
-      </button>
-      </a>
- 
-      <button type="button" class="subsum-btn subsum-btn-return">
-        <i class="far fa-remove"></i>
-          REMOVE ACTIVITIES
-      </button>
-       <a href="" style="text-decoration: none;">
-      <button type="button" class="subsum-btn subsum-btn-back">  
-        &larr; Submit
-      </button>
-      </a>
-    </div>-->
+
     <!-- Info box -->
     <div class="subsum-note">
       <h3 class="subsum-note-title">Approved Records</h3>
       <p class="subsum-note-text">
-       Approved Recods will be seen in the student account portal for transparency of their grades and perfomances.
+       Approved Records will be seen in the student account portal for transparency of their grades and performances.
+      </p>
     </div>
   </aside>
          </div>
    <script src="script.js"></script>
+   <script>
+   (function () {
+     var rows = document.querySelectorAll('tr[data-href]'), chosen = null;
+     rows.forEach(function (tr) {
+       tr.addEventListener('click', function (e) {
+         if (e.target.closest('a')) return;            // the Review / View links work on their own
+         rows.forEach(function (x) { x.classList.remove('sg-selected'); });
+         tr.classList.add('sg-selected'); chosen = tr;
+       });
+     });
+     document.getElementById('btnReviewSel').onclick = function () {
+       if (!chosen) { alert('Click a submission in the table first.'); return; }
+       location.href = chosen.dataset.href;
+     };
+   })();
+   </script>
          </body>
     </html>

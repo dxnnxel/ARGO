@@ -109,17 +109,32 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
     // 1) Only employees on the official list may register, and only for the role they are listed under.
     //    A cvsu.edu.ph address alone is NOT enough: students have CvSU emails too.
+    //    Someone who is NOT on the list is not turned away: their request is saved as an INACTIVE row
+    //    (is_active = 0) so the administrator can see it. Nothing is allowed until the administrator
+    //    sets is_active = 1, because login.php and this page only trust rows with is_active = 1.
+    $needsApproval = false;
     if (!$errors) {
         $stmt = $conn->prepare(
-            'SELECT id FROM authorized_employees
-              WHERE email = ? AND employee_id = ? AND role = ? AND is_active = 1 LIMIT 1'
+            'SELECT email, employee_id, role, is_active FROM authorized_employees
+              WHERE email = ? OR employee_id = ?'
         );
-        $stmt->bind_param('sss', $email, $employee_id, $role);
+        $stmt->bind_param('ss', $email, $employee_id);
         $stmt->execute();
-        if (!$stmt->get_result()->fetch_assoc()) {
-            // same message whichever part mismatched, so nobody can probe which emails are on the list
-            $errors[] = "Your CvSU email and Employee ID are not on the authorized "
-                      . strtolower($roles[$role]["label"]) . " list. Please contact the administrator.";
+        $found = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+
+        $listed = false;
+        foreach ($found as $f) {
+            if ($f['email'] === $email && $f['employee_id'] === $employee_id && $f['role'] === $role && (int) $f['is_active'] === 1)
+                $listed = true;
+        }
+        if ($listed) {
+            // already authorized: normal registration
+        } elseif (!$found) {
+            $needsApproval = true;          // new request: saved below, together with the account
+        } else {
+            // the email or Employee ID is already in the table but does not match (or is not approved yet)
+            $errors[] = "This email or Employee ID is already on record and is not approved for "
+                      . strtolower($roles[$role]["label"]) . " access. Please contact the administrator.";
         }
     }
 
@@ -157,6 +172,15 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             $stmt->bind_param('isssssss', $userId, $employee_id, $first_name, $middle,
                               $last_name, $department, $rank, $designation);
             $stmt->execute();
+
+            if ($needsApproval) {   // the request record: inactive until an administrator approves it
+                $stmt = $conn->prepare(
+                    'INSERT INTO authorized_employees (email, employee_id, role, department, is_active)
+                     VALUES (?, ?, ?, ?, 0)'
+                );
+                $stmt->bind_param('ssss', $email, $employee_id, $role, $department);
+                $stmt->execute();
+            }
 
             $conn->commit();
         } catch (Throwable $e) {

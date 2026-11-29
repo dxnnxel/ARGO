@@ -4,6 +4,17 @@ session_start();
 
 require_once "db.php";
 require_once "auth_functions.php";
+function isAuthorizedStaff(mysqli $conn, string $email, string $role): bool
+{
+    $stmt = $conn->prepare(
+        "SELECT id FROM authorized_employees WHERE email = ? AND role = ? AND is_active = 1 LIMIT 1"
+    );
+    $stmt->bind_param("ss", $email, $role);
+    $stmt->execute();
+    $ok = (bool) $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+    return $ok;
+}
 
 /* PENDING AUTH */
 
@@ -198,9 +209,7 @@ if (
 
 
                 if (
-                    !$user ||
-                    ($user["role"] ?? "")
-                    !== "student"
+                    !$user || !in_array($user["role"] ?? "", ["student", "instructor", "coordinator"], true)
                 ) {
 
                     $error =
@@ -216,7 +225,7 @@ if (
                                 account_status = 'active'
                             WHERE
                                 id = ?
-                                AND role = 'student'
+                                AND role IN ('student', 'instructor', 'coordinator')
                         ");
 
 
@@ -242,7 +251,8 @@ if (
 
                         } else {
 
-                            session_regenerate_id(
+                            if ($user["role"] === "student") {
+                                session_regenerate_id(
                                 true
                             );
 
@@ -261,6 +271,7 @@ if (
 
                             $_SESSION["user_email"] =
                                 $email;
+                            }
 
 
                             unset(
@@ -352,7 +363,9 @@ if (
                         $user["role"] ?? "",
                         [
                             "student",
-                            "administrator"
+                            "administrator",
+                            "instructor",
+                            "coordinator"
                         ],
                         true
                     )
@@ -360,6 +373,13 @@ if (
 
                     $error =
                         "This account cannot login here.";
+                } elseif (
+                     in_array($user["role"], ["instructor", "coordinator"], true) &&
+                     !isAuthorizedStaff($conn, strtolower($user["email"]), $user["role"])
+                    ){
+                    $error = "Your account is not approved yet. Please wait for the administrator.";
+
+                } elseif ($user["account_status"] !== "active") {
 
                 } elseif (
                     $user[
@@ -421,7 +441,7 @@ if (
                     );
 
 
-                   header("Location: " . homePageForRole($user["role"]));
+                   header("Location: " . (["instructor" => "index.php", "coordinator" => "coordinator.php"][$user["role"]] ?? homePageForRole($user["role"])));
                    exit;
 
 

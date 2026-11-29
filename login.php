@@ -15,6 +15,19 @@ $homePages = [
     "administrator" => "admin_dashboard.php",
 ];
 
+/* True when this person asked for access but an administrator has not approved it yet (is_active = 0). */
+function hasPendingRequest(mysqli $conn, string $email, string $role): bool
+{
+    $stmt = $conn->prepare(
+        "SELECT id FROM authorized_employees WHERE email = ? AND role = ? AND is_active = 0 LIMIT 1"
+    );
+    $stmt->bind_param("ss", $email, $role);
+    $stmt->execute();
+    $ok = (bool) $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+    return $ok;
+}
+
 /* Instructors and coordinators must still be on the official employee list. */
 function isAuthorizedEmployee(mysqli $conn, string $email, string $role): bool
 {
@@ -197,8 +210,9 @@ if (
                 !isAuthorizedEmployee($conn, strtolower($user["email"]), $user["role"])
             ) {
 
-                $error =
-                    "This email is not on the authorized " . $user["role"] . " list. Please contact the administrator.";
+                $error = hasPendingRequest($conn, strtolower($user["email"]), $user["role"])
+                    ? "Your request is waiting for administrator approval. You can log in once it is approved."
+                    : "This email is not on the authorized " . $user["role"] . " list. Please contact the administrator.";
 
             } elseif (
                 $user["role"] === "student" &&

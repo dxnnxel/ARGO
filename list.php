@@ -66,6 +66,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif ($action === 'remove_activity') {
         run($conn, 'DELETE FROM activities WHERE id = ? AND subject_id = ? AND is_group = 0', 'ii', [(int) ($_POST['activity_id'] ?? 0), $subjectId]);
 
+    } elseif ($action === 'submit_class') {
+        $busy = run($conn, 'SELECT 1 FROM submissions WHERE subject_id = ? AND status IN ("pending","approved")', 'i', [$subjectId]);
+        if ($busy) $msg = 'This class was already submitted.';
+        else run($conn, 'INSERT INTO submissions (subject_id, instructor_id) VALUES (?, ?)', 'ii', [$subjectId, $userId]);
+
     } elseif ($action === 'save') {
         $maxById = [];
         foreach (run($conn, 'SELECT id, max_score FROM activities WHERE subject_id = ? AND is_group = 0', 'i', [$subjectId]) as $a)
@@ -343,9 +348,14 @@ foreach ($scores as $byAct) { foreach ($byAct as $aid => $v) { $scoreCount[$aid]
           </a>
           <button type="button" id="btnAdd" class="subsum-btn subsum-btn-approve"><i class="fas fa-plus"></i> ADD ACTIVITIES</button>
           <button type="button" id="btnRemove" class="subsum-btn subsum-btn-return"><i class="far fa-remove"></i> REMOVE ACTIVITIES</button>
-          <a href="" style="text-decoration: none;">
-            <button type="button" class="subsum-btn subsum-btn-submit">&larr; Submit</button>
-          </a>
+          <?php $subStatus = run($conn, 'SELECT status FROM submissions WHERE subject_id = ? ORDER BY id DESC LIMIT 1', 'i', [$subjectId])[0]['status'] ?? ''; ?>
+          <form method="post" action="list.php?subject_id=<?= $subjectId ?>" onsubmit="return confirm('Submit this class to the coordinator for approval?')">
+            <input type="hidden" name="csrf" value="<?= h($_SESSION['csrf']) ?>">
+            <input type="hidden" name="action" value="submit_class">
+            <button type="submit" class="subsum-btn subsum-btn-submit" <?= in_array($subStatus, ['pending', 'approved'], true) ? 'disabled' : '' ?>>
+              <?= $subStatus === 'pending' ? 'Submitted (waiting for approval)' : ($subStatus === 'approved' ? 'Approved' : ($subStatus === 'returned' ? '&larr; Resubmit (returned)' : '&larr; Submit')) ?>
+            </button>
+          </form>
           <a href="index.php" style="text-decoration: none;">
             <button type="button" class="subsum-btn subsum-btn-back">&larr; Back to Classes</button>
           </a>
