@@ -1,6 +1,7 @@
 <?php
 session_start();
 require_once 'db.php';
+require_once 'submission_schema.php';
 
 if (!isset($_SESSION["user_id"]) || !in_array($_SESSION["user_role"] ?? "", ["coordinator", "administrator"], true)) {
     header("Location: login.php");
@@ -115,6 +116,8 @@ if (($_SESSION['user_role'] ?? '') !== 'administrator') {
 }
 $subjectId = (int) $sub['subject_id'];
 $open = $sub['status'] === 'pending';
+$isLate = ($sub['type'] ?? 'full') === 'late';      // a late submission covers only the students listed for it
+$lateIds = $isLate ? array_map('intval', array_column(run($conn, 'SELECT user_id FROM submission_students WHERE submission_id = ?', 'i', [$subId]), 'user_id')) : [];
 
 $_SESSION['csrf'] = $_SESSION['csrf'] ?? bin2hex(random_bytes(16));
 
@@ -123,33 +126,52 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!hash_equals($_SESSION['csrf'], $_POST['csrf'] ?? '')) { http_response_code(400); exit('Bad request'); }
     $action = $_POST['action'] ?? '';
     $msg = '';
-    if (!$open) { $msg = 'This submission was already decided, so it is locked.'; }
+    $approvedNow = $sub['status'] === 'approved';   // an approved submission can still approve students who were left out
+    if (!$open && !$approvedNow) { $msg = 'This submission was returned, so it is locked.'; }
 
     elseif ($action === 'review_student') {
         $uid = (int) ($_POST['user_id'] ?? 0);
         $dec = $_POST['decision'] ?? '';
         $in = run($conn, 'SELECT 1 FROM enrollments WHERE user_id = ? AND subject_id = ?', 'ii', [$uid, $subjectId]);
-        if ($in && in_array($dec, ['reviewed', 'returned'], true))
+        $already = run($conn, 'SELECT 1 FROM submission_reviews WHERE submission_id = ? AND user_id = ?', 'ii', [$subId, $uid]);
+        if ($approvedNow && ($already || $dec !== 'reviewed')) {
+            $msg = 'This submission is already approved. Only students who are still waiting can be approved now.';
+        } elseif ($in && in_array($dec, ['reviewed', 'returned'], true)) {
             run($conn, 'INSERT INTO submission_reviews (submission_id, user_id, status) VALUES (?,?,?)
                         ON DUPLICATE KEY UPDATE status = VALUES(status), reviewed_at = NOW()', 'iis', [$subId, $uid, $dec]);
+            if ($approvedNow) {   // approved late: release this student's grade right away
+                $eq = finalGrades($conn, $subjectId)[$uid] ?? null;
+                if ($eq !== null) run($conn, 'UPDATE enrollments SET grade = ? WHERE user_id = ? AND subject_id = ?', 'dii', [$eq, $uid, $subjectId]);
+                else $msg = 'Approved, but this student does not have a complete midterm and finals grade yet, so no grade was released.';
+            }
+        }
 
     } elseif ($action === 'approve_all') {
         $bad = run($conn, 'SELECT COUNT(*) AS n FROM submission_reviews WHERE submission_id = ? AND status = "returned"', 'i', [$subId])[0]['n'] ?? 0;
         if ($bad > 0) { $msg = $bad . ' student(s) are marked Returned. Change them to Reviewed, or return the whole submission to the instructor.'; }
         else {
+            // students not reviewed yet: everyone for a pending submission, only the left-out ones for an approved one
+            $todo = array_map('intval', array_column(run($conn, 'SELECT e.user_id FROM enrollments e WHERE e.subject_id = ?
+                         AND (? = 0 OR e.user_id IN (SELECT user_id FROM submission_students WHERE submission_id = ?))
+                         AND e.user_id NOT IN (SELECT user_id FROM submission_reviews WHERE submission_id = ?)', 'iiii', [$subjectId, $isLate ? 1 : 0, $subId, $subId]), 'user_id'));
             $conn->begin_transaction();
             run($conn, 'INSERT IGNORE INTO submission_reviews (submission_id, user_id, status)
-                        SELECT ?, user_id, "reviewed" FROM enrollments WHERE subject_id = ?', 'ii', [$subId, $subjectId]);
-            run($conn, 'UPDATE submissions SET status = "approved", reviewed_by = ?, reviewed_at = NOW() WHERE id = ?', 'ii', [$userId, $subId]);
+                        SELECT ?, user_id, "reviewed" FROM enrollments WHERE subject_id = ?
+                           AND (? = 0 OR user_id IN (SELECT user_id FROM submission_students WHERE submission_id = ?))', 'iiii', [$subId, $subjectId, $isLate ? 1 : 0, $subId]);
+            run($conn, 'UPDATE submissions SET status = "approved", reviewed_by = ?, reviewed_at = NOW() WHERE id = ? AND status = "pending"', 'ii', [$userId, $subId]);
             // release: copy each student's final grade to enrollments.grade, which student.php already shows
             $missing = 0;
             foreach (finalGrades($conn, $subjectId) as $uid => $eq) {
+                if (!in_array($uid, $todo, true)) continue;   // never touch a grade that was already approved
                 if ($eq === null) { $missing++; continue; }
                 run($conn, 'UPDATE enrollments SET grade = ? WHERE user_id = ? AND subject_id = ?', 'dii', [$eq, $uid, $subjectId]);
             }
             $conn->commit();
             if ($missing > 0) $msg = 'Approved. ' . $missing . ' student(s) do not have a complete midterm and finals grade yet, so no grade was released for them.';
         }
+
+    } elseif ($action === 'return_submission' && !$open) {
+        $msg = 'Only a submission that is still waiting can be returned.';
 
     } elseif ($action === 'return_submission') {
         $why = mb_substr(trim($_POST['remarks'] ?? ''), 0, 500);
@@ -183,7 +205,8 @@ foreach (run($conn, 'SELECT user_id, status FROM submission_reviews WHERE submis
 
 $students = run($conn, 'SELECT u.id AS user_id, u.email, e.attendance, COALESCE(sp.student_id, CAST(u.id AS CHAR)) AS student_no, sp.first_name, sp.last_name
                           FROM enrollments e JOIN users u ON u.id = e.user_id LEFT JOIN student_profiles sp ON sp.user_id = u.id
-                         WHERE e.subject_id = ? ORDER BY sp.last_name, sp.first_name, u.id', 'i', [$subjectId]);
+                         WHERE e.subject_id = ? AND (? = 0 OR u.id IN (SELECT user_id FROM submission_students WHERE submission_id = ?))
+                         ORDER BY sp.last_name, sp.first_name, u.id', 'iii', [$subjectId, $isLate ? 1 : 0, $subId]);
 
 function breakdown(array $cols, array $sc, $att): array {
     $out = [];
@@ -217,7 +240,9 @@ $total = count($rows);
 $avg = $eqs ? number_format(array_sum($eqs) / count($eqs), 2) : '—';
 $program = preg_match('/^[A-Za-z]+/', (string) ($sub['section'] ?? ''), $pm) ? $pm[0] : '—';
 $sectionOnly = preg_replace('/^[A-Za-z]+[-\s]?/', '', (string) ($sub['section'] ?? '')) ?: ($sub['section'] ?? '—');
-$dis = $open ? '' : 'disabled title="This submission is already decided"';
+$canApproveMore = $open || ($sub['status'] === 'approved' && $cnt['pending'] > 0);
+$disApprove = $canApproveMore ? '' : 'disabled title="Nothing left to approve"';
+$disReturn  = $open ? '' : 'disabled title="This submission is already decided"';
 ?>
 <!DOCTYPE html>
 <html>
@@ -272,6 +297,7 @@ $dis = $open ? '' : 'disabled title="This submission is already decided"';
         <div class="info-item"><span class="info-label">PROGRAM:</span><span class="info-value"><?= h($program) ?></span></div>
         <div class="info-item"><span class="info-label">SECTION:</span><span class="info-value"><?= h(strtoupper($sectionOnly)) ?></span></div>
         <div class="info-item"><span class="info-label">SEMESTER:</span><span class="info-value"><?= h(strtoupper($sub['semester'])) ?></span></div>
+        <?php if ($isLate): ?><div class="info-item"><span class="info-label">TYPE:</span><span class="info-value">LATE SUBMISSION</span></div><?php endif; ?>
         <div class="info-item"><span class="info-label">DATE SUBMITTED:</span><span class="info-value"><?= h(strtoupper(date('F j, Y', strtotime($sub['submitted_at'])))) ?></span></div>
       </div>
 
@@ -286,13 +312,13 @@ $dis = $open ? '' : 'disabled title="This submission is already decided"';
         </ul>
 
         <div class="subsum-actions">
-          <button type="button" id="btnApproveAll" class="subsum-btn subsum-btn-approve" <?= $dis ?>><i class="fas fa-check"></i> Approve Grades</button>
-          <button type="button" id="btnReturnAll" class="subsum-btn subsum-btn-return" <?= $dis ?>><i class="far fa-clone"></i> Return to Instructor</button>
+          <button type="button" id="btnApproveAll" class="subsum-btn subsum-btn-approve" <?= $disApprove ?>><i class="fas fa-check"></i> <?= $sub['status'] === 'approved' ? 'Approve Remaining' : 'Approve Grades' ?></button>
+          <button type="button" id="btnReturnAll" class="subsum-btn subsum-btn-return" <?= $disReturn ?>><i class="far fa-clone"></i> Return to Instructor</button>
           <a href="coordinator.php" style="text-decoration: none;">
             <button type="button" class="subsum-btn subsum-btn-back">&larr; Back to Queue</button>
           </a>
           <?php if (!$open): ?>
-            <p class="decided"><?= $sub['status'] === 'approved' ? 'Approved and locked' : 'Returned to instructor' ?><?= $sub['reviewed_at'] ? ' on ' . h(date('M j, Y', strtotime($sub['reviewed_at']))) : '' ?></p>
+            <p class="decided"><?= $sub['status'] === 'approved' ? ($cnt['pending'] > 0 ? 'Approved &middot; ' . $cnt['pending'] . ' student(s) still waiting' : 'Approved and locked') : 'Returned to instructor' ?><?= $sub['reviewed_at'] ? ' on ' . h(date('M j, Y', strtotime($sub['reviewed_at']))) : '' ?></p>
           <?php endif; ?>
         </div>
 
@@ -394,7 +420,7 @@ $dis = $open ? '' : 'disabled title="This submission is already decided"';
 
 <script>
 (function () {
-  var DATA = <?= json_encode($js, JSON_HEX_TAG | JSON_HEX_AMP) ?>, OPEN = <?= $open ? 'true' : 'false' ?>;
+  var DATA = <?= json_encode($js, JSON_HEX_TAG | JSON_HEX_AMP) ?>, OPEN = <?= $open ? 'true' : 'false' ?>, SUB = <?= json_encode($sub['status']) ?>;
   var $ = function (id) { return document.getElementById(id); };
   var current = null, term = 'midterm';
 
@@ -439,7 +465,9 @@ $dis = $open ? '' : 'disabled title="This submission is already decided"';
     current = uid; term = 'midterm';
     $('gmStudent').textContent = DATA[uid].name;
     $('gmGrade').textContent = DATA[uid].grade; $('gmRemark').textContent = DATA[uid].remark;
-    $('gmActions').style.display = OPEN ? '' : 'none';
+    var canAct = SUB === 'pending' || (SUB === 'approved' && DATA[uid].status === 'pending');
+    $('gmActions').style.display = canAct ? '' : 'none';
+    $('gmReturn').style.display = SUB === 'pending' ? '' : 'none';   // an approved submission can only approve the rest
     drawTerm(); $('gmOverlay').classList.add('gm-show'); $('gmOverlay').style.display = 'flex';
   }
   function closeModal() { $('gmOverlay').classList.remove('gm-show'); $('gmOverlay').style.display = 'none'; }

@@ -1,6 +1,7 @@
 <?php
 session_start();
 require_once 'db.php';
+require_once 'submission_schema.php';
 
 if (!isset($_SESSION["user_id"]) || !in_array($_SESSION["user_role"] ?? "", ["coordinator", "administrator"], true)) {
     header("Location: login.php");
@@ -49,7 +50,10 @@ $scope   = $isAdmin ? '' : ($myDept === '' ? ' AND 1 = 0' : ' AND LOWER(TRIM(ep.
 $scopeT  = ($isAdmin || $myDept === '') ? '' : 's';
 $scopeP  = ($isAdmin || $myDept === '') ? [] : [$myDept];
 
-$sql = 'SELECT sb.id, sb.status, sb.submitted_at, s.code, s.section,
+$sql = 'SELECT sb.id, sb.status, sb.type, sb.submitted_at, s.code, s.section,
+               (SELECT COUNT(*) FROM submission_students x WHERE x.submission_id = sb.id) AS late_n,
+               (SELECT COUNT(*) FROM enrollments e2 WHERE sb.type = "full" AND sb.status = "approved" AND e2.subject_id = sb.subject_id
+                   AND e2.user_id NOT IN (SELECT r.user_id FROM submission_reviews r WHERE r.submission_id = sb.id)) AS waiting,
                TRIM(CONCAT(COALESCE(ep.first_name, ""), " ", COALESCE(ep.last_name, ""))) AS instructor
           FROM submissions sb
           JOIN subjects s ON s.id = sb.subject_id
@@ -86,7 +90,7 @@ $done = $counts['approved'] + $counts['returned'];
             .sg-grades-table tbody tr[data-href]{cursor:pointer}
             .sg-empty{text-align:center;padding:26px;color:#6b7f76}
             .badge{display:inline-block;padding:2px 10px;border-radius:99px;font-size:11px;font-weight:600}
-            .badge.approved{background:#e3f4ea;color:#1f6b45}.badge.returned{background:#fdf3f2;color:#b3261e}
+            .badge.late{background:#fff4dd;color:#9a6b00}.badge.approved{background:#e3f4ea;color:#1f6b45}.badge.returned{background:#fdf3f2;color:#b3261e}
           </style>
          </head>
          <body>
@@ -188,7 +192,7 @@ $done = $counts['approved'] + $counts['returned'];
               <tr data-href="<?= h($href) ?>">
                 <td><?= (int) $r['id'] ?></td>
                 <td class="sg-bold"><?= h($r['instructor'] ?: 'Instructor') ?></td>
-                <td><?= h($r['code']) ?></td>
+                <td><?= h($r['code']) ?><?php if ($r['type'] === 'late'): ?> <span class="badge late">Late &middot; <?= (int) $r['late_n'] ?> student<?= (int) $r['late_n'] === 1 ? '' : 's' ?></span><?php endif; ?></td>
                 <td><?= h($m[0] ?? '—') ?></td>
                 <td class="sg-bold"><?= h(date('n/j/Y', strtotime($r['submitted_at']))) ?></td>
                 <td><?= h($sect !== '' ? $sect : '—') ?></td>
@@ -197,7 +201,11 @@ $done = $counts['approved'] + $counts['returned'];
                     <a href="<?= h($href) ?>" class="sg-btn-review">REVIEW</a>
                   <?php else: ?>
                     <span class="badge <?= h($r['status']) ?>"><?= $r['status'] === 'approved' ? 'Approved' : 'Returned' ?></span>
-                    <a href="<?= h($href) ?>" class="sg-link-view">VIEW</a>
+                    <?php if ((int) $r['waiting'] > 0): ?>
+                      <a href="<?= h($href) ?>" class="sg-btn-review">REVIEW</a> <span class="badge late"><?= (int) $r['waiting'] ?> waiting</span>
+                    <?php else: ?>
+                      <a href="<?= h($href) ?>" class="sg-link-view">VIEW</a>
+                    <?php endif; ?>
                   <?php endif; ?>
                 </td>
               </tr>

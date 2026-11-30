@@ -268,20 +268,7 @@ body{
               0 8px 10px -6px rgba(0, 0, 0, 0.04);
 }
 
-.approved{
-    color: #63f7ad;
-    font-size:10px;
-    background-color: #125320 ;
-    padding: 1px;
-    border-radius: 6px;
-}
-.rejected{
-    color: #e49438;
-    font-size:10px;
-    background-color: #72462c ;
-    padding: 1px;
-    border-radius: 6px;
-}
+
 .classes button{
     margin-left: 120px;
     padding: 2px;
@@ -1137,6 +1124,16 @@ body{
 }
 
 /*List of Students instructor*/
+.main-content .class-status{color:#1b1f1d;height:auto;overflow:visible;padding:18px;
+        --subsum-green:#1f5f45;--subsum-green-dark:#194b32;--subsum-red:#b3261e;--subsum-red-soft:#fdf3f2;--subsum-line:#e3e8e5;--subsum-muted:#6b7f76}
+.class-status .cs-title{margin:0 0 10px;font-size:12px;font-weight:700;letter-spacing:.08em;color:#1f5f45}
+.class-status .subsum-actions{display:grid;gap:10px;margin-top:14px}
+.join-code{display:inline-block;margin-top:6px;padding:3px 10px;border-radius:99px;background:#eaf4ee;color:#1f5f45;font-size:12px;cursor:pointer;border:1px dashed #9fc7b2}
+.join-code b{letter-spacing:.14em}
+.cls-count{font-size:12px;color:#6b7f76;margin-left:8px}
+.no-class{padding:26px;text-align:center;color:#6b7f76}
+dialog.argo-dialog .txt{width:100%;height:42px;padding:0 12px;border:1.5px solid #cdd9d2;border-radius:10px;font:inherit;font-size:15px;background:#fff;color:#1f2a24}
+dialog.argo-dialog .txt:focus{outline:none;border-color:#1b6b4a;box-shadow:0 0 0 3px #cfe8dc}
 .info-card {
   display: flex;
   align-items: center;
@@ -2396,6 +2393,15 @@ dialog.argo-dialog .warn{margin:4px 0 12px;padding:10px 12px;border-radius:10px;
         #user-management .um-btn:hover { background:#edf5f0; }
         #user-management .um-btn:focus-visible { outline:2px solid #2a6b4c; outline-offset:2px; }
         #user-management .um-empty { display:none; padding:36px 20px; text-align:center; color:#7b8f85; font-size:13px; border-top:1px solid #e6efe9; }
+        #user-management .um-pill.st-pending,#user-management .um-pill.st-unverified{background:#fff4dd;color:#9a6b00}
+        #user-management .um-pill.st-verified{background:#e3f4ea;color:#1f6b45}
+        #user-management .role-administrator{background:#efe9fb;color:#5b3fa0}
+        #user-management .um-btn.danger{border-color:#b3261e;color:#b3261e}
+        #user-management .um-btn.danger:hover{background:#fdf3f2}
+        #user-management .um-actions{display:flex;gap:6px;flex-wrap:wrap}
+        #user-management .um-toolbar .btn-primary{padding:8px 14px;font-size:13px}
+        #user-management .um-none{color:#6b7f76;font-size:12px}
+        #user-management #all-users{border-top:1px solid #dcebe3;margin-top:14px;padding-top:6px}
         @media (max-width: 1100px) {
             .portal-grid, .stat-grid { grid-template-columns: repeat(2, 1fr); }
             .two-col { grid-template-columns: 1fr; }

@@ -113,19 +113,6 @@ function classLabel(array $c): string { return $c['code'] . (($c['section'] ?? '
     <link rel="stylesheet" href="argo.css?v=3"/>
     <link rel="stylesheet" href="responsive.css?v=2">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
-    <style>
-      /* new right-hand panel + join code chip (placed after argo.css so it wins) */
-      .main-content .class-status{color:#1b1f1d;height:auto;overflow:visible;padding:18px;
-        --subsum-green:#1f5f45;--subsum-green-dark:#194b32;--subsum-red:#b3261e;--subsum-red-soft:#fdf3f2;--subsum-line:#e3e8e5;--subsum-muted:#6b7f76}
-      .class-status .cs-title{margin:0 0 10px;font-size:12px;font-weight:700;letter-spacing:.08em;color:#1f5f45}
-      .class-status .subsum-actions{display:grid;gap:10px;margin-top:14px}
-      .join-code{display:inline-block;margin-top:6px;padding:3px 10px;border-radius:99px;background:#eaf4ee;color:#1f5f45;font-size:12px;cursor:pointer;border:1px dashed #9fc7b2}
-      .join-code b{letter-spacing:.14em}
-      .cls-count{font-size:12px;color:#6b7f76;margin-left:8px}
-      .no-class{padding:26px;text-align:center;color:#6b7f76}
-      dialog.argo-dialog .txt{width:100%;height:42px;padding:0 12px;border:1.5px solid #cdd9d2;border-radius:10px;font:inherit;font-size:15px;background:#fff;color:#1f2a24}
-      dialog.argo-dialog .txt:focus{outline:none;border-color:#1b6b4a;box-shadow:0 0 0 3px #cfe8dc}
-    </style>
     <body>
         <!--sidebar-->
         <div class="sidebar">
