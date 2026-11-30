@@ -1,12 +1,12 @@
 <?php
 session_start();
 require_once 'db.php';
+require_once 'grading.php';   // shared grading rules + database upgrade
 
 if (!$conn->query("SHOW COLUMNS FROM activities LIKE 'is_group'")->num_rows)   // 0 = individual activity, 1 = group activity
     $conn->query('ALTER TABLE activities ADD COLUMN is_group TINYINT(1) NOT NULL DEFAULT 0');
 
 $ENFORCE_ROLE = false;
-const CATEGORY_ORDER = ['quiz', 'activity', 'exam'];
 
 if (!isset($_SESSION['user_id'])) { header('Location: login.php'); exit; }
 $userId = (int) $_SESSION['user_id'];
@@ -35,7 +35,8 @@ $initials = strtoupper(substr($parts[0], 0, 1) . substr(end($parts), 0, 1));
 $subjectId = (int) ($_GET['subject_id'] ?? $_POST['subject_id'] ?? $_SESSION['subject_id'] ?? 0);
 $subject = $subjectId ? (run($conn, 'SELECT * FROM subjects WHERE id = ?', 'i', [$subjectId])[0] ?? null) : null;
 if (!$subject) { header('Location: index.php'); exit; }   
-$_SESSION['subject_id'] = $subjectId;                
+$_SESSION['subject_id'] = $subjectId;
+$lab = hasLab(subjectCase($subject));   // lab subjects: a group activity counts as Lecture or Laboratory                
 
 $_SESSION['csrf'] = $_SESSION['csrf'] ?? bin2hex(random_bytes(16));
 
@@ -86,9 +87,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $term = $_POST['term'] ?? '';
         $count = max(1, min(20, (int) ($_POST['count'] ?? 1)));
         $max = (float) ($_POST['max_score'] ?? 100);
+        $comp = (($_POST['component'] ?? 'lec') === 'lab' && $lab) ? 'lab' : 'lec';
         if (in_array($term, ['midterm', 'finals'], true) && $max > 0) {
             for ($i = 0; $i < $count; $i++)
-                run($conn, "INSERT INTO activities (subject_id, term, category, max_score, is_group) VALUES (?,?, 'activity', ?, 1)", 'isd', [$subjectId, $term, $max]);
+                run($conn, "INSERT INTO activities (subject_id, term, category, max_score, is_group, component) VALUES (?,?, 'activity', ?, 1, ?)", 'isds', [$subjectId, $term, $max, $comp]);
         } else { $msg = 'Invalid group activity details.'; }
 
     } elseif ($action === 'remove_group_activity') {
@@ -130,9 +132,10 @@ unset($_SESSION['flash']);
 // Group activities only, numbered per term the same way list.php numbers them
 $labels = []; $acts = [];
 $n = [];
-foreach (run($conn, 'SELECT id, term, max_score FROM activities WHERE subject_id = ? AND is_group = 1 ORDER BY id', 'i', [$subjectId]) as $a) {
-    $n[$a['term']] = ($n[$a['term']] ?? 0) + 1;
-    $labels[(int) $a['id']] = ($a['term'] === 'midterm' ? 'Midterms' : 'Finals') . ' Group Activity ' . $n[$a['term']];
+foreach (run($conn, 'SELECT id, term, max_score, component FROM activities WHERE subject_id = ? AND is_group = 1 ORDER BY id', 'i', [$subjectId]) as $a) {
+    $k = $a['term'] . '|' . (($a['component'] ?? 'lec') === 'lab' ? 'lab' : 'lec');     // numbered per term and lecture/lab, same as list.php
+    $n[$k] = ($n[$k] ?? 0) + 1;
+    $labels[(int) $a['id']] = ($a['term'] === 'midterm' ? 'Midterms' : 'Finals') . ' ' . ($lab ? (($a['component'] ?? 'lec') === 'lab' ? 'Lab ' : 'Lec ') : '') . 'Group Activity ' . $n[$k];
     $acts[] = ['id' => (int) $a['id'], 'label' => $labels[(int) $a['id']], 'max' => (float) $a['max_score']];
 }
 
@@ -180,17 +183,7 @@ $js = [
         <link rel="stylesheet" href="argo.css?v=3">
         <link rel="stylesheet" href="responsive.css?v=2">
         <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
-        <style>
-          /* only the few rules the new page needs; everything else comes from argo.css */
-          .grp-name{font-weight:700;vertical-align:top;text-align:left}
-          .grp-name small{display:block;font-weight:400;color:#6b7a73}
-          .grade-chip{display:inline-block;margin:2px 4px 2px 0;padding:2px 9px;border-radius:99px;background:#eaf4ee;color:#1c4d38;font-size:12px;white-space:nowrap}
-          .grp-start td{border-top:2px solid #1c4d38}
-          .pick-list{max-height:240px;overflow:auto;border:1px solid #dde5e1;border-radius:8px}
-          .pick{display:flex;gap:10px;align-items:center;padding:8px 10px;border-bottom:1px solid #eef2f0;cursor:pointer}
-          .pick:last-child{border:0}.pick.off{opacity:.5;cursor:not-allowed}.pick span{flex:1}.pick small{color:#6b7a73}
-          .dlg-field select,.dlg-field input[type=text]{width:100%;padding:9px 10px;border:1px solid #dde5e1;border-radius:6px;font:inherit}
-        </style>
+   
     </head>
     <body>
 
@@ -403,6 +396,15 @@ $js = [
               <label class="pill"><input type="radio" name="term" value="finals"><span>Finals</span></label>
             </div>
           </div>
+          <?php if ($lab): ?>
+          <div class="dlg-field">
+            <span class="dlg-label">Counts as</span>
+            <div class="pills">
+              <label class="pill"><input type="radio" name="component" value="lec" checked><span>Lecture</span></label>
+              <label class="pill"><input type="radio" name="component" value="lab"><span>Laboratory</span></label>
+            </div>
+          </div>
+          <?php endif; ?>
           <div class="row2">
             <div class="dlg-field"><label class="dlg-label" for="gaCount">How many</label><input class="num" id="gaCount" type="number" name="count" min="1" max="20" value="1" required></div>
             <div class="dlg-field"><label class="dlg-label" for="gaMax">Total points each</label><input class="num" id="gaMax" type="number" name="max_score" min="1" step="any" value="100" required></div>

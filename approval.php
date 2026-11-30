@@ -1,6 +1,7 @@
 <?php
 session_start();
 require_once 'db.php';
+require_once 'grading.php';   // shared grading rules (same file list.php uses)
 require_once 'submission_schema.php';
 
 if (!isset($_SESSION["user_id"]) || !in_array($_SESSION["user_role"] ?? "", ["coordinator", "administrator"], true)) {
@@ -8,13 +9,6 @@ if (!isset($_SESSION["user_id"]) || !in_array($_SESSION["user_role"] ?? "", ["co
     exit;
 }
 $userId = (int) $_SESSION['user_id'];
-
-const PASSING = 75;
-const WEIGHTS = ['attendance' => 0.10, 'quiz' => 0.20, 'activity' => 0.30, 'exam' => 0.40];
-const CATEGORY_ORDER = ['quiz', 'activity', 'exam'];
-const CAT_LABEL = ['quiz' => 'Quiz', 'activity' => 'Activity', 'group' => 'Group Activity', 'exam' => 'Exam'];
-const GRADE_SCALE = [97 => 1.00, 95 => 1.25, 92 => 1.50, 89 => 1.75, 85 => 2.00,
-                     82 => 2.25, 77 => 2.50, 75 => 2.75, 70 => 3.00];
 
 function run(mysqli $c, string $sql, string $types = '', array $p = []): array {
     $st = $c->prepare($sql);
@@ -25,45 +19,6 @@ function run(mysqli $c, string $sql, string $types = '', array $p = []): array {
 }
 function h($s): string { return htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8'); }
 
-/* same grading rules as list.php */
-function termColumns(array $acts, string $term): array {
-    $cols = [];
-    foreach (['quiz', 'activity', 'group', 'exam'] as $cat) {
-        $n = 0;
-        foreach ($acts as $a) {
-            $isG = !empty($a['is_group']);
-            $match = $cat === 'group' ? ($a['category'] === 'activity' && $isG)
-                                      : ($a['category'] === $cat && !($cat === 'activity' && $isG));
-            if ($a['term'] === $term && $match) {
-                $n++;
-                $cols[] = ['id' => (int) $a['id'], 'category' => $cat, 'wcat' => $cat === 'group' ? 'activity' : $cat,
-                           'number' => $n, 'max' => (float) $a['max_score']];
-            }
-        }
-    }
-    return $cols;
-}
-function termGrade(array $cols, array $sc, $attendance): ?float {
-    $parts = [];
-    foreach (CATEGORY_ORDER as $cat) {
-        $tot = 0; $n = 0;
-        foreach ($cols as $c) {
-            if ($c['wcat'] !== $cat || !isset($sc[$c['id']])) continue;
-            $tot += $sc[$c['id']] / $c['max'] * 100; $n++;
-        }
-        if ($n) $parts[] = [$tot / $n, WEIGHTS[$cat]];
-    }
-    if ($attendance !== null && $attendance !== '') $parts[] = [(float) $attendance, WEIGHTS['attendance']];
-    if (!$parts) return null;
-    $w = 0; $s = 0;
-    foreach ($parts as $p) { $s += $p[0] * $p[1]; $w += $p[1]; }
-    return $s / $w;
-}
-function gradeEq(?float $pct): ?float {
-    if ($pct === null) return null;
-    foreach (GRADE_SCALE as $min => $eq) if ($pct >= $min) return $eq;
-    return 5.00;
-}
 function rating(?float $eq): string {
     if ($eq === null) return 'Pending';
     if ($eq <= 1.25) return 'Outstanding';
@@ -75,18 +30,17 @@ function rating(?float $eq): string {
 
 /* final grade equivalent of every enrolled student (same rules as list.php); null = grade not complete yet */
 function finalGrades(mysqli $conn, int $subjectId): array {
-    $acts = run($conn, 'SELECT id, term, category, max_score, is_group FROM activities WHERE subject_id = ? ORDER BY id', 'i', [$subjectId]);
-    $mid = termColumns($acts, 'midterm');
-    $fin = termColumns($acts, 'finals');
+    $subject = run($conn, 'SELECT * FROM subjects WHERE id = ?', 'i', [$subjectId])[0] ?? [];
+    $case = subjectCase($subject);
+    $acts = run($conn, 'SELECT id, term, category, max_score, is_group, component FROM activities WHERE subject_id = ? ORDER BY id', 'i', [$subjectId]);
+    $all = array_merge(termColumns($acts, 'midterm'), termColumns($acts, 'finals'));
     $scores = [];
     foreach (run($conn, 'SELECT s.activity_id, s.user_id, s.score FROM activity_scores s JOIN activities a ON a.id = s.activity_id WHERE a.subject_id = ?', 'i', [$subjectId]) as $r)
         $scores[(int) $r['user_id']][(int) $r['activity_id']] = (float) $r['score'];
     $out = [];
-    foreach (run($conn, 'SELECT user_id, attendance FROM enrollments WHERE subject_id = ?', 'i', [$subjectId]) as $s) {
+    foreach (run($conn, 'SELECT user_id, attendance, participation FROM enrollments WHERE subject_id = ?', 'i', [$subjectId]) as $s) {
         $sc = $scores[(int) $s['user_id']] ?? [];
-        $m = termGrade($mid, $sc, $s['attendance']);
-        $f = termGrade($fin, $sc, $s['attendance']);
-        $out[(int) $s['user_id']] = ($m !== null && $f !== null) ? gradeEq(($m + $f) / 2) : null;
+        $out[(int) $s['user_id']] = gradeEq(gradePercent($case, $all, $sc, $s['attendance'], $s['participation'], true));
     }
     return $out;
 }
@@ -193,9 +147,13 @@ $parts = preg_split('/\s+/', $name);
 $initials = strtoupper(substr($parts[0], 0, 1) . substr(end($parts), 0, 1));
 
 /* ---------- students, scores, grades ---------- */
-$acts = run($conn, 'SELECT id, term, category, max_score, is_group FROM activities WHERE subject_id = ? ORDER BY id', 'i', [$subjectId]);
+$acts = run($conn, 'SELECT id, term, category, max_score, is_group, component FROM activities WHERE subject_id = ? ORDER BY id', 'i', [$subjectId]);
 $mid = termColumns($acts, 'midterm');
 $fin = termColumns($acts, 'finals');
+$all = array_merge($mid, $fin);
+$subjRow = run($conn, 'SELECT * FROM subjects WHERE id = ?', 'i', [$subjectId])[0] ?? [];
+$case = subjectCase($subjRow);
+$lab = hasLab($case);
 $scores = [];
 foreach (run($conn, 'SELECT s.activity_id, s.user_id, s.score FROM activity_scores s JOIN activities a ON a.id = s.activity_id WHERE a.subject_id = ?', 'i', [$subjectId]) as $r)
     $scores[(int) $r['user_id']][(int) $r['activity_id']] = (float) $r['score'];
@@ -203,17 +161,18 @@ $review = [];
 foreach (run($conn, 'SELECT user_id, status FROM submission_reviews WHERE submission_id = ?', 'i', [$subId]) as $r)
     $review[(int) $r['user_id']] = $r['status'];
 
-$students = run($conn, 'SELECT u.id AS user_id, u.email, e.attendance, COALESCE(sp.student_id, CAST(u.id AS CHAR)) AS student_no, sp.first_name, sp.last_name
+$students = run($conn, 'SELECT u.id AS user_id, u.email, e.attendance, e.participation, COALESCE(sp.student_id, CAST(u.id AS CHAR)) AS student_no, sp.first_name, sp.last_name
                           FROM enrollments e JOIN users u ON u.id = e.user_id LEFT JOIN student_profiles sp ON sp.user_id = u.id
                          WHERE e.subject_id = ? AND (? = 0 OR u.id IN (SELECT user_id FROM submission_students WHERE submission_id = ?))
                          ORDER BY sp.last_name, sp.first_name, u.id', 'iii', [$subjectId, $isLate ? 1 : 0, $subId]);
 
-function breakdown(array $cols, array $sc, $att): array {
+function breakdown(array $cols, array $sc, $att, $part, bool $lab): array {
     $out = [];
     if ($att !== null && $att !== '') $out[] = ['type' => 'Attendance', 'no' => '', 'score' => (float) $att, 'max' => 100, 'pct' => round((float) $att, 1)];
+    if ($part !== null && $part !== '') $out[] = ['type' => 'Participation', 'no' => '', 'score' => (float) $part, 'max' => 100, 'pct' => round((float) $part, 1)];
     foreach ($cols as $c)
         if (isset($sc[$c['id']]))
-            $out[] = ['type' => CAT_LABEL[$c['category']], 'no' => $c['number'], 'score' => $sc[$c['id']], 'max' => $c['max'], 'pct' => round($sc[$c['id']] / $c['max'] * 100, 1)];
+            $out[] = ['type' => ucfirst(strtolower(colPrefix($c, $lab))) . CAT_NAME[$c['category']], 'no' => $c['number'], 'score' => $sc[$c['id']], 'max' => $c['max'], 'pct' => round($sc[$c['id']] / $c['max'] * 100, 1)];
     return $out;
 }
 
@@ -222,9 +181,7 @@ $cnt = ['pending' => 0, 'reviewed' => 0, 'returned' => 0];
 foreach ($students as $s) {
     $uid = (int) $s['user_id'];
     $sc = $scores[$uid] ?? [];
-    $m = termGrade($mid, $sc, $s['attendance']);
-    $f = termGrade($fin, $sc, $s['attendance']);
-    $overall = ($m !== null && $f !== null) ? ($m + $f) / 2 : null;
+    $overall = gradePercent($case, $all, $sc, $s['attendance'], $s['participation'], true);   // whole semester, same as list.php
     $eq = gradeEq($overall);
     if ($eq !== null) $eqs[] = $eq;
     $st = $review[$uid] ?? 'pending';
@@ -234,7 +191,7 @@ foreach ($students as $s) {
     $rows[] = ['uid' => $uid, 'no' => $s['student_no'], 'name' => $nm, 'eq' => $eq, 'rating' => rating($eq), 'status' => $st];
     $js[$uid] = ['name' => $nm . ' (' . $s['student_no'] . ')', 'status' => $st,
                  'grade' => $eq === null ? '—' : number_format($eq, 2), 'remark' => rating($eq),
-                 'midterm' => breakdown($mid, $sc, $s['attendance']), 'finals' => breakdown($fin, $sc, $s['attendance'])];
+                 'midterm' => breakdown($mid, $sc, $s['attendance'], $s['participation'], $lab), 'finals' => breakdown($fin, $sc, $s['attendance'], $s['participation'], $lab)];
 }
 $total = count($rows);
 $avg = $eqs ? number_format(array_sum($eqs) / count($eqs), 2) : '—';
@@ -254,7 +211,7 @@ $disReturn  = $open ? '' : 'disabled title="This submission is already decided"'
       <link rel="stylesheet" href="modal.css">
       <link rel="stylesheet" href="responsive.css">
       <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
-      <style>.subsum-btn:disabled{opacity:.45;cursor:not-allowed}.decided{margin:10px 0 0;font-size:12px;font-weight:700}</style>
+      
     </head>
     <body>
     <!--sidebar-->

@@ -1,6 +1,7 @@
 <?php
 session_start();
 require_once 'db.php';
+require_once 'grading.php';   // shared grading rules
 
 if (!isset($_SESSION['user_id'])) {
     header('Location: login.php');
@@ -25,24 +26,6 @@ function rating(float $eq): string {
     if ($eq <= 3.00) return 'Fair';
     return 'Failed';
 }
-/* same column order and numbering as list.php */
-function termColumns(array $acts, string $term): array {
-    $cols = [];
-    foreach (['quiz', 'activity', 'group', 'exam'] as $cat) {
-        $n = 0;
-        foreach ($acts as $a) {
-            $isG = !empty($a['is_group']);
-            $match = $cat === 'group' ? ($a['category'] === 'activity' && $isG)
-                                      : ($a['category'] === $cat && !($cat === 'activity' && $isG));
-            if ($a['term'] === $term && $match) {
-                $n++;
-                $cols[] = ['id' => (int) $a['id'], 'category' => $cat, 'number' => $n, 'max' => (float) $a['max_score']];
-            }
-        }
-    }
-    return $cols;
-}
-
 /* ---------- student ---------- */
 $profile = run($conn, 'SELECT * FROM student_profiles WHERE user_id = ?', 'i', [$userId])[0] ?? [];
 $name = trim(($profile['first_name'] ?? '') . ' ' . ($profile['last_name'] ?? ''));
@@ -52,7 +35,7 @@ $initials = strtoupper(substr($parts[0], 0, 1) . substr(end($parts), 0, 1));
 
 /* ---------- the subject: must be one this student is enrolled in ---------- */
 $subjectId = (int) ($_GET['subject_id'] ?? 0);
-$row = $subjectId ? (run($conn, 'SELECT s.code, s.title, e.grade, e.attendance
+$row = $subjectId ? (run($conn, 'SELECT s.code, s.title, s.grading_case, e.grade, e.attendance, e.participation
                                    FROM enrollments e JOIN subjects s ON s.id = e.subject_id
                                   WHERE e.user_id = ? AND e.subject_id = ?', 'ii', [$userId, $subjectId])[0] ?? null) : null;
 if (!$row) { header('Location: student.php'); exit; }
@@ -64,22 +47,23 @@ $released = $approved && $row['grade'] !== null;
 $terms = ['midterm' => [], 'finals' => []];
 $tally = ['activity' => [0, 0], 'quiz' => [0, 0], 'exam' => [0, 0]];   // [recorded, total]
 if ($released) {
-    $acts = run($conn, 'SELECT id, term, category, max_score, is_group FROM activities WHERE subject_id = ? ORDER BY id', 'i', [$subjectId]);
+    $acts = run($conn, 'SELECT id, term, category, max_score, is_group, component FROM activities WHERE subject_id = ? ORDER BY id', 'i', [$subjectId]);
     $sc = [];
     foreach (run($conn, 'SELECT s.activity_id, s.score FROM activity_scores s JOIN activities a ON a.id = s.activity_id
                           WHERE a.subject_id = ? AND s.user_id = ?', 'ii', [$subjectId, $userId]) as $r)
         $sc[(int) $r['activity_id']] = (float) $r['score'];
 
-    $groupTitle = ['activity' => 'Activities', 'group' => 'Group Activities', 'quiz' => 'Quizzes', 'exam' => 'Exams'];
-    $itemName   = ['activity' => 'Activity', 'group' => 'Group Activity', 'quiz' => 'Quiz', 'exam' => 'Exam'];
+    $lab = hasLab(subjectCase($row));
     foreach (array_keys($terms) as $t) {
         if ($row['attendance'] !== null && $row['attendance'] !== '')
             $terms[$t]['Attendance'][] = ['name' => 'Attendance', 'no' => '', 'score' => (float) $row['attendance'], 'max' => 100.0];
+        if ($row['participation'] !== null && $row['participation'] !== '')
+            $terms[$t]['Participation'][] = ['name' => 'Participation', 'no' => '', 'score' => (float) $row['participation'], 'max' => 100.0];
         foreach (termColumns($acts, $t) as $c) {
             $has = isset($sc[$c['id']]);
-            $terms[$t][$groupTitle[$c['category']]][] = ['name' => $itemName[$c['category']] . ' ' . $c['number'], 'no' => $c['number'],
+            $terms[$t][colGroupTitle($c, $lab)][] = ['name' => colName($c, $lab), 'no' => $c['number'],
                 'score' => $has ? $sc[$c['id']] : null, 'max' => $c['max']];
-            $k = $c['category'] === 'group' ? 'activity' : $c['category'];
+            $k = in_array($c['category'], ['quiz', 'long_exam'], true) ? 'quiz' : (in_array($c['category'], ['activity', 'group'], true) ? 'activity' : 'exam');
             $tally[$k][1]++;
             if ($has) $tally[$k][0]++;
         }

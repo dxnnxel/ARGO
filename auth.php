@@ -783,7 +783,7 @@ if (
 
     <link
         rel="stylesheet"
-        href="auth.css"
+        href="auth.css?v=2"
     >
 
     <link
@@ -802,64 +802,7 @@ if (
         rel="stylesheet"
     >
 
-    <style>
-
-        .development-code {
-            margin: 22px 0;
-            padding: 16px 18px;
-
-            text-align: center;
-
-            background:
-                #eff8f3;
-
-            border:
-                1px solid #cbe5d7;
-
-            border-radius: 10px;
-        }
-
-        .development-code span {
-            display: block;
-
-            margin-bottom: 8px;
-
-            color:
-                #68766f;
-
-            font-size: 9px;
-            font-weight: 700;
-
-            letter-spacing: .7px;
-
-            text-transform: uppercase;
-        }
-
-        .development-code strong {
-            display: block;
-
-            color:
-                #006b3f;
-
-            font-size: 27px;
-            font-weight: 800;
-
-            letter-spacing: 8px;
-        }
-
-        .development-code small {
-            display: block;
-
-            margin-top: 8px;
-
-            color:
-                #68766f;
-
-            font-size: 8px;
-            line-height: 1.5;
-        }
-
-    </style>
+   
 
 </head>
 

@@ -1,6 +1,7 @@
 <?php
 session_start();
 require_once 'db.php';          // your existing mysqli connection ($conn)
+require_once 'grading.php';     // shared grading rules + database upgrade (adds subjects.grading_case)
 
 if (!isset($_SESSION["user_id"]) || !in_array($_SESSION["user_role"] ?? "", ["instructor", "administrator"], true)) {
     header("Location: login.php");
@@ -57,15 +58,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $title = trim($_POST['title'] ?? '');
         $sect  = trim($_POST['section'] ?? '');
         $units = max(1, min(9, (int) ($_POST['units'] ?? 3)));
+        $gcase = (int) ($_POST['grading_case'] ?? 1);
+        if (!isset(CASES[$gcase])) $gcase = 1;
         $sched = trim($_POST['schedule'] ?? '');
         $sem   = in_array($_POST['semester'] ?? '', ['1st Semester', '2nd Semester', 'Summer'], true) ? $_POST['semester'] : '2nd Semester';
         $year  = trim($_POST['school_year'] ?? '');
         if ($code === '' || $title === '') { $msg = 'Enter the subject code and the subject title.'; }
         else {
-            run($conn, 'INSERT INTO subjects (id, code, title, units, schedule, semester, school_year, section, join_code, instructor_id)
-                        VALUES (?,?,?,?,?,?,?,?,?,?)', 'ississsssi',
+            run($conn, 'INSERT INTO subjects (id, code, title, units, schedule, semester, school_year, section, join_code, instructor_id, grading_case)
+                        VALUES (?,?,?,?,?,?,?,?,?,?,?)', 'ississsssii',
                 [newClassId($conn), mb_substr($code, 0, 20), mb_substr($title, 0, 120), $units, mb_substr($sched, 0, 40),
-                 $sem, mb_substr($year, 0, 12), mb_substr($sect, 0, 30), newJoinCode($conn), $userId]);
+                 $sem, mb_substr($year, 0, 12), mb_substr($sect, 0, 30), newJoinCode($conn), $userId, $gcase]);
         }
 
     } elseif ($action === 'remove_class') {
@@ -257,6 +260,10 @@ function classLabel(array $c): string { return $c['code'] . (($c['section'] ?? '
             <div class="dlg-field"><label class="dlg-label" for="cUnits">Units</label><input class="num" id="cUnits" type="number" name="units" min="1" max="9" value="3"></div>
             <div class="dlg-field"><label class="dlg-label" for="cSched">Schedule</label><input class="txt" id="cSched" name="schedule" maxlength="40" placeholder="MWF 7:30-8:30AM"></div>
           </div>
+          <div class="dlg-field"><label class="dlg-label" for="cCase">Grading case (lecture / lab share)</label>
+            <select class="txt" id="cCase" name="grading_case">
+              <?php foreach (CASE_TEXT as $k => $t): ?><option value="<?= $k ?>"<?= $k === 1 ? ' selected' : '' ?>><?= h($t) ?></option><?php endforeach; ?>
+            </select></div>
           <div class="row2">
             <div class="dlg-field"><label class="dlg-label" for="cSem">Semester</label>
               <select class="txt" id="cSem" name="semester"><option>1st Semester</option><option selected>2nd Semester</option><option>Summer</option></select></div>

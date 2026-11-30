@@ -83,15 +83,7 @@ $done = $counts['approved'] + $counts['returned'];
           <link rel="stylesheet" href="argo.css?v=3">
     <link rel="stylesheet" href="responsive.css?v=2">
           <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
-          <style>
-            .sg-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}
-            .sg-tabs a{padding:6px 14px;border-radius:99px;border:1px solid #cdd9d2;background:#fff;color:#1f5f45;font-size:12px;font-weight:600;text-decoration:none}
-            .sg-tabs a.on{background:#1b4d3a;border-color:#1b4d3a;color:#fff}
-            .sg-grades-table tbody tr[data-href]{cursor:pointer}
-            .sg-empty{text-align:center;padding:26px;color:#6b7f76}
-            .badge{display:inline-block;padding:2px 10px;border-radius:99px;font-size:11px;font-weight:600}
-            .badge.late{background:#fff4dd;color:#9a6b00}.badge.approved{background:#e3f4ea;color:#1f6b45}.badge.returned{background:#fdf3f2;color:#b3261e}
-          </style>
+         
          </head>
          <body>
         <!--sidebar-->
