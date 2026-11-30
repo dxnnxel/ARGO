@@ -176,7 +176,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
     if ($msg !== '') $_SESSION['flash'] = $msg;
-    header('Location: groups.php?subject_id=' . $subjectId . ($goSet ? '&set_id=' . $goSet : ''));
+    header('Location: groups.php?subject_id=' . $subjectId);
     exit;
 }
 $flash = $_SESSION['flash'] ?? '';
@@ -184,12 +184,11 @@ unset($_SESSION['flash']);
 
 /* ---------- load ---------- */
 $sets = run($conn, 'SELECT id, name FROM group_sets WHERE subject_id = ? ORDER BY id', 'i', [$subjectId]);
-$curSet = (int) ($_GET['set_id'] ?? 0);
-if (!setOwn($conn, $curSet, $subjectId)) $curSet = $latest;       // default: the newest set
+$curSet = $latest;                      // new groups / activities default to the newest set
 $setName = array_column($sets, 'name', 'id');
 
 // Group activities, numbered per term the same way list.php numbers them. Each one uses one group set.
-$labels = []; $acts = []; $actsCur = []; $usedBy = [];
+$labels = []; $acts = []; $usedBy = [];
 $n = [];
 foreach (run($conn, 'SELECT id, term, max_score, component, group_set_id FROM activities WHERE subject_id = ? AND is_group = 1 ORDER BY id', 'i', [$subjectId]) as $a) {
     $k = $a['term'] . '|' . (($a['component'] ?? 'lec') === 'lab' ? 'lab' : 'lec');     // numbered per term and lecture/lab, same as list.php
@@ -199,7 +198,6 @@ foreach (run($conn, 'SELECT id, term, max_score, component, group_set_id FROM ac
             'set' => (int) $a['group_set_id'], 'setName' => $setName[(int) $a['group_set_id']] ?? ''];
     $acts[] = $row;
     $usedBy[$row['set']][] = $row['label'];
-    if ($row['set'] === $curSet) $actsCur[] = $row;
 }
 
 function fullName(array $r): string {
@@ -210,15 +208,17 @@ $students = run($conn, 'SELECT u.id AS user_id, u.email, COALESCE(sp.student_id,
                           FROM enrollments e JOIN users u ON u.id = e.user_id
                           LEFT JOIN student_profiles sp ON sp.user_id = u.id
                          WHERE e.subject_id = ? ORDER BY sp.last_name, sp.first_name, u.id', 'i', [$subjectId]);
-$groups = run($conn, 'SELECT id, name FROM class_groups WHERE subject_id = ? AND set_id = ? ORDER BY name, id', 'ii', [$subjectId, $curSet]);
+$groups = run($conn, 'SELECT id, name, set_id FROM class_groups WHERE subject_id = ? ORDER BY set_id DESC, name, id', 'i', [$subjectId]);
+$groupsBySet = [];
+foreach ($groups as $g) $groupsBySet[(int) $g['set_id']][] = $g;
 
-$byGroup = []; $inGroup = [];
-foreach (run($conn, 'SELECT gm.group_id, gm.user_id FROM group_members gm WHERE gm.set_id = ?', 'i', [$curSet]) as $r) {
+$byGroup = []; $inSet = [];     // $inSet[set][student] = group, so a student can be in a different group in each set
+foreach (run($conn, 'SELECT gm.group_id, gm.user_id, g.set_id FROM group_members gm JOIN class_groups g ON g.id = gm.group_id WHERE g.subject_id = ?', 'i', [$subjectId]) as $r) {
     $byGroup[(int) $r['group_id']][] = (int) $r['user_id'];
-    $inGroup[(int) $r['user_id']] = (int) $r['group_id'];
+    $inSet[(int) $r['set_id']][(int) $r['user_id']] = (int) $r['group_id'];
 }
 $gScores = [];
-foreach (run($conn, 'SELECT gs.group_id, gs.activity_id, gs.score FROM group_scores gs JOIN class_groups g ON g.id = gs.group_id WHERE g.subject_id = ? AND g.set_id = ? ORDER BY gs.activity_id', 'ii', [$subjectId, $curSet]) as $r)
+foreach (run($conn, 'SELECT gs.group_id, gs.activity_id, gs.score FROM group_scores gs JOIN class_groups g ON g.id = gs.group_id WHERE g.subject_id = ? ORDER BY gs.activity_id', 'i', [$subjectId]) as $r)
     $gScores[(int) $r['group_id']][(int) $r['activity_id']] = (float) $r['score'];
 $maxOf = array_column($acts, 'max', 'id');
 
@@ -226,18 +226,21 @@ $stuById = [];
 foreach ($students as $s) $stuById[(int) $s['user_id']] = $s;
 
 $totalGroups = count($groups);
-$grouped = count($inGroup);
+$grouped = count($inSet[$latest] ?? []);                 // the summary below counts the newest set
 $ungrouped = count($students) - $grouped;
 $graded = count($gScores);
 
+$inSetJs = new stdClass;
+foreach ($inSet as $k => $m) $inSetJs->{(string) $k} = (object) $m;
 $js = [
-  'set'      => $curSet,
+  'latest'   => $latest,
   'sets'     => array_map(fn($x) => ['id' => (int) $x['id'], 'name' => $x['name'], 'used' => count($usedBy[(int) $x['id']] ?? [])], $sets),
-  'students' => array_map(fn($s) => ['id' => (int) $s['user_id'], 'no' => $s['student_no'], 'name' => fullName($s), 'gid' => $inGroup[(int) $s['user_id']] ?? 0], $students),
-  'groups'   => array_map(fn($g) => ['id' => (int) $g['id'], 'name' => $g['name'], 'count' => count($byGroup[(int) $g['id']] ?? []),
+  'students' => array_map(fn($s) => ['id' => (int) $s['user_id'], 'no' => $s['student_no'], 'name' => fullName($s)], $students),
+  'inSet'    => $inSetJs,
+  'groups'   => array_map(fn($g) => ['id' => (int) $g['id'], 'name' => $g['name'], 'set' => (int) $g['set_id'], 'setName' => $setName[(int) $g['set_id']] ?? '',
+                  'count' => count($byGroup[(int) $g['id']] ?? []),
                   'locked' => isset($gScores[(int) $g['id']]), 'graded' => array_keys($gScores[(int) $g['id']] ?? [])], $groups),
-  'acts'     => $actsCur,      // group activities of the set on screen (these can be graded here)
-  'allActs'  => $acts,         // every group activity of the class (for removing)
+  'acts'     => $acts,         // every group activity, each with the set it uses
 ];
 ?>
 <!DOCTYPE html>
@@ -250,10 +253,9 @@ $js = [
         <link rel="stylesheet" href="responsive.css?v=2">
         <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
         <style>
-          .set-bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:0 0 14px;padding:12px 16px;background:#eef6f1;border:1px solid #cfe3d8;border-radius:12px;font-size:13px;color:#1b4d3a}
-          .set-bar b{font-size:11px;letter-spacing:.08em}
-          .set-bar select{height:36px;padding:0 10px;border:1.5px solid #cdd9d2;border-radius:8px;font:inherit;background:#fff;color:#1f2a24}
-          .set-bar .set-use{color:#4b5f55}
+          tr.set-row td{background:#dcebe3 !important;color:#1b4d3a;font-size:13px;font-weight:700;padding:10px 14px !important;text-align:left}
+          tr.set-row .set-use{margin-left:12px;font-weight:400;color:#4b5f55}
+          tr.set-row .set-tag{margin-left:8px;padding:2px 8px;border-radius:999px;background:#1b4d3a;color:#fff;font-size:10px;letter-spacing:.06em}
         </style>
     </head>
     <body>
@@ -313,15 +315,6 @@ $js = [
         <div class="info-item"><span class="info-label">SEMESTER:</span><span class="info-value"><?= h(strtoupper($subject['semester'])) ?></span></div>
       </div>
 
-      <!-- which arrangement of groups is on screen -->
-      <div class="set-bar">
-        <b>GROUP SET</b>
-        <select id="setPick" aria-label="Group set" onchange="location.href='groups.php?subject_id=<?= $subjectId ?>&amp;set_id=' + this.value">
-          <?php foreach ($sets as $x): ?><option value="<?= (int) $x['id'] ?>"<?= (int) $x['id'] === $curSet ? ' selected' : '' ?>><?= h($x['name']) ?></option><?php endforeach; ?>
-        </select>
-        <span class="set-use"><?= !empty($usedBy[$curSet]) ? 'Used by: ' . h(implode(', ', $usedBy[$curSet])) : 'No group activity uses this set yet.' ?></span>
-      </div>
-
       <!-- list of groups and their members -->
       <div class="table-container">
         <table>
@@ -334,10 +327,15 @@ $js = [
             </tr>
           </thead>
           <tbody>
-          <?php if (!$groups): ?>
-            <tr><td colspan="4" style="text-align:center;padding:24px">No groups in this set yet. Use CREATE GROUP to set up the first one, or start a new set from an existing one.</td></tr>
-          <?php endif; ?>
-          <?php foreach ($groups as $g):
+          <?php foreach (array_reverse($sets) as $st): $sid = (int) $st['id']; ?>
+            <tr class="set-row"><td colspan="4">
+              <?= h($st['name']) ?><?= $sid === $latest ? '<span class="set-tag">NEWEST</span>' : '' ?>
+              <span class="set-use"><?= !empty($usedBy[$sid]) ? 'Used by: ' . h(implode(', ', $usedBy[$sid])) : 'No group activity uses this set yet' ?></span>
+            </td></tr>
+            <?php if (empty($groupsBySet[$sid])): ?>
+              <tr><td colspan="4" style="text-align:center;padding:18px;color:#6b7a73">No groups in this set yet. Use CREATE GROUP and pick this set.</td></tr>
+            <?php endif; ?>
+          <?php foreach ($groupsBySet[$sid] ?? [] as $g):
                 $gid = (int) $g['id']; $mem = $byGroup[$gid] ?? []; $rs = max(1, count($mem)); $gs = $gScores[$gid] ?? []; ?>
             <?php if (!$mem): ?>
               <tr class="grp-start">
@@ -363,6 +361,7 @@ $js = [
               </tr>
             <?php endforeach; ?>
           <?php endforeach; ?>
+          <?php endforeach; /* sets */ ?>
           </tbody>
         </table>
       </div>
@@ -373,9 +372,10 @@ $js = [
           <h2 class="subsum-title">GROUP SUMMARY</h2>
         </div>
         <ul class="subsum-stats">
+          <li class="subsum-stat"><span class="subsum-stat-label">Group Sets:</span><span class="subsum-stat-value"><?= count($sets) ?></span></li>
           <li class="subsum-stat"><span class="subsum-stat-label">Total Groups:</span><span class="subsum-stat-value"><?= $totalGroups ?></span></li>
-          <li class="subsum-stat"><span class="subsum-stat-label">Students in a Group:</span><span class="subsum-stat-value"><?= $grouped ?></span></li>
-          <li class="subsum-stat"><span class="subsum-stat-label">Students Without Group:</span><span class="subsum-stat-value"><?= $ungrouped ?></span></li>
+          <li class="subsum-stat"><span class="subsum-stat-label">In a Group (newest set):</span><span class="subsum-stat-value"><?= $grouped ?></span></li>
+          <li class="subsum-stat"><span class="subsum-stat-label">Without Group (newest set):</span><span class="subsum-stat-value"><?= $ungrouped ?></span></li>
           <li class="subsum-stat"><span class="subsum-stat-label">Groups Graded:</span><span class="subsum-stat-value"><?= $graded ?></span></li>
         </ul>
 
@@ -394,8 +394,8 @@ $js = [
         </div>
 
         <div class="subsum-note">
-          <h3 class="subsum-note-title">Make a set of Students</h3>
-          <p class="subsum-note-text">Create Your Group</p>
+          <h3 class="subsum-note-title">One-time group grade</h3>
+          <p class="subsum-note-text">A group grade is given once per activity. It is copied to every member and appears in the Student List automatically. Graded groups are locked. To change who is in each group for the next activity, make a NEW GROUP SET: it starts as a copy you can edit.</p>
         </div>
       </aside>
     </div>
@@ -405,7 +405,6 @@ $js = [
       <form method="post" action="groups.php?subject_id=<?= $subjectId ?>">
         <input type="hidden" name="csrf" value="<?= h($_SESSION['csrf']) ?>">
         <input type="hidden" name="action" value="create_group">
-        <input type="hidden" name="set_id" value="<?= $curSet ?>">
         <input type="hidden" name="subject_id" value="<?= $subjectId ?>">
         <div class="dlg-head">
           <div class="dlg-icon"><i class="fas fa-plus"></i></div>
@@ -413,8 +412,12 @@ $js = [
           <button type="button" class="dlg-x" data-close aria-label="Close">&times;</button>
         </div>
         <div class="dlg-body">
+          <div class="dlg-field"><label class="dlg-label" for="cSet">Group set</label>
+            <select id="cSet" name="set_id" style="width:100%;height:42px;padding:0 10px;border:1.5px solid #cdd9d2;border-radius:10px;font:inherit">
+              <?php foreach ($sets as $x): ?><option value="<?= (int) $x['id'] ?>"<?= (int) $x['id'] === $latest ? ' selected' : '' ?>><?= h($x['name']) ?></option><?php endforeach; ?>
+            </select></div>
           <div class="dlg-field"><label class="dlg-label" for="gName">Group name</label><input type="text" id="gName" name="name" maxlength="80" required></div>
-          <div class="dlg-field"><span class="dlg-label">Members (students without a group)</span><div class="pick-list" id="createList"></div></div>
+          <div class="dlg-field"><span class="dlg-label">Members (students without a group in this set)</span><div class="pick-list" id="createList"></div></div>
         </div>
         <div class="dlg-foot"><button type="button" class="btn" data-close>Cancel</button><button type="submit" class="btn btn-primary">Create</button></div>
       </form>
@@ -482,7 +485,7 @@ $js = [
             </div>
           </div>
           <div class="dlg-field">
-            <label class="dlg-label" for="gaSet">Group set </label>
+            <label class="dlg-label" for="gaSet">Group set (who is in which group)</label>
             <select id="gaSet" name="set_id" style="width:100%;height:42px;padding:0 10px;border:1.5px solid #cdd9d2;border-radius:10px;font:inherit">
               <?php foreach ($sets as $x): ?><option value="<?= (int) $x['id'] ?>"<?= (int) $x['id'] === $curSet ? ' selected' : '' ?>><?= h($x['name']) ?></option><?php endforeach; ?>
             </select>
@@ -528,7 +531,7 @@ $js = [
             </div>
           </div>
           <div class="dlg-field" id="nsSrcField"><label class="dlg-label" for="nsSrc">Copy from</label><select id="nsSrc" name="source_set" style="width:100%;height:42px;padding:0 10px;border:1.5px solid #cdd9d2;border-radius:10px;font:inherit"></select></div>
-          <div class="preview"> Make your changes in the new set, add your next group activity.</div>
+          <div class="preview">The old set stays as it is, so groups already graded keep their members. Make your changes in the new set, then add your next group activity to it.</div>
         </div>
         <div class="dlg-foot"><button type="button" class="btn" data-close>Cancel</button><button type="submit" class="btn btn-primary">Create set</button></div>
       </form>
@@ -602,40 +605,45 @@ $js = [
   function fillSelect(sel, list, label) {
     sel.innerHTML = list.map(function (x) { return '<option value="' + x.id + '">' + esc(label(x)) + '</option>'; }).join('');
   }
-  function pickList(el, gid) {   // students without a group, plus the ones already in gid
+  function pickList(el, gid, setId) {   // students without a group in this set, plus the ones already in gid
+    var map = D.inSet[setId] || {};
     el.innerHTML = D.students.map(function (s) {
-      var other = s.gid && s.gid != gid, on = s.gid && s.gid == gid;
-      var tag = other ? 'In ' + esc(groupById(s.gid).name) : esc(s.no);
+      var cur = map[s.id] || 0, other = cur && cur != gid, on = cur && cur == gid;
+      var tag = other ? 'In ' + esc(groupById(cur).name) : esc(s.no);
       return '<label class="pick' + (other ? ' off' : '') + '"><input type="checkbox" name="members[]" value="' + s.id + '"' +
              (on ? ' checked' : '') + (other ? ' disabled' : '') + '><span>' + esc(s.name) + '</span><small>' + tag + '</small></label>';
     }).join('') || '<div class="pick">No students have joined this class yet.</div>';
   }
+  function groupLabel(g) { return g.name + ' \u00b7 ' + g.setName; }
   function need(list, msg) { if (!list.length) { alert(msg); return false; } return true; }
 
-  $('btnCreate').onclick = function () { pickList($('createList'), 0); $('createDialog').showModal(); };
+  $('btnCreate').onclick = function () { $('cSet').value = D.latest; pickList($('createList'), 0, D.latest); $('createDialog').showModal(); };
+  $('cSet').onchange = function () { pickList($('createList'), 0, this.value); };
 
   $('btnMembers').onclick = function () {
     var open = D.groups.filter(function (g) { return !g.locked; });
     if (!need(open, 'There are no groups to edit. Graded groups are locked.')) return;
-    fillSelect($('mGroup'), open, function (g) { return g.name; });
-    pickList($('membersList'), open[0].id);
+    fillSelect($('mGroup'), open, groupLabel);
+    pickList($('membersList'), open[0].id, open[0].set);
     $('membersDialog').showModal();
   };
-  $('mGroup').onchange = function () { pickList($('membersList'), this.value); };
+  $('mGroup').onchange = function () { var g = groupById(this.value); pickList($('membersList'), g.id, g.set); };
 
   function actOptions() {
-    var g = groupById($('gGroup').value) || { graded: [] };
-    var free = D.acts.filter(function (a) { return g.graded.indexOf(a.id) < 0; });
+    var g = groupById($('gGroup').value) || { graded: [], set: 0 };
+    var free = D.acts.filter(function (a) { return a.set == g.set && g.graded.indexOf(a.id) < 0; });   // only activities that use this group's set
     fillSelect($('gAct'), free, function (a) { return a.label + ' (' + a.max + ' pts)'; });
     $('gradeSave').disabled = !free.length;
     $('gScore').disabled = !free.length;
     var a = free[0]; $('gScore').max = a ? a.max : ''; $('gScoreLbl').textContent = a ? 'Score (out of ' + a.max + ')' : 'No activity left to grade';
   }
   $('btnGrade').onclick = function () {
-    var ok = D.groups.filter(function (g) { return g.count > 0; });
-    if (!need(D.acts, 'No group activity uses this set yet. Add one (ADD GROUP ACTIVITIES) and pick this set, or switch to another set.')) return;
-    if (!need(ok, 'Add members to a group before grading it.')) return;
-    fillSelect($('gGroup'), ok, function (g) { return g.name + ' (' + g.count + ' members)'; });
+    if (!need(D.acts, 'Add a group activity first (ADD GROUP ACTIVITIES).')) return;
+    var ok = D.groups.filter(function (g) {
+      return g.count > 0 && D.acts.some(function (a) { return a.set == g.set; });
+    });
+    if (!need(ok, 'Add members to a group, and add a group activity that uses its set, before grading.')) return;
+    fillSelect($('gGroup'), ok, function (g) { return groupLabel(g) + ' (' + g.count + ' members)'; });
     actOptions(); $('gradeDialog').showModal();
   };
   $('gGroup').onchange = actOptions;
@@ -646,8 +654,8 @@ $js = [
 
   $('btnAddAct').onclick = function () { $('addActDialog').showModal(); };
   $('btnRemoveAct').onclick = function () {
-    if (!need(D.allActs, 'There are no group activities to remove.')) return;
-    $('removeActList').innerHTML = D.allActs.map(function (a, i) {
+    if (!need(D.acts, 'There are no group activities to remove.')) return;
+    $('removeActList').innerHTML = D.acts.map(function (a, i) {
       return '<label class="item"><input type="radio" name="activity_id" value="' + a.id + '"' + (i ? '' : ' checked') + '><span>' + esc(a.label) + '</span><small>' + esc(a.setName) + ' &middot; ' + a.max + ' pts</small></label>';
     }).join('');
     $('removeActDialog').showModal();
@@ -656,7 +664,7 @@ $js = [
   /* group sets */
   $('btnNewSet').onclick = function () {
     fillSelect($('nsSrc'), D.sets, function (x) { return x.name; });
-    $('nsSrc').value = D.set;
+    $('nsSrc').value = D.latest;
     $('newSetDialog').showModal();
   };
   document.querySelectorAll('#newSetDialog input[name="copy_mode"]').forEach(function (r) {
@@ -672,7 +680,7 @@ $js = [
 
   $('btnRemove').onclick = function () {
     if (!need(D.groups, 'There are no groups to remove.')) return;
-    fillSelect($('rGroup'), D.groups, function (g) { return g.name + (g.locked ? ' (graded)' : ''); });
+    fillSelect($('rGroup'), D.groups, function (g) { return groupLabel(g) + (g.locked ? ' (graded)' : ''); });
     $('removeDialog').showModal();
   };
 
