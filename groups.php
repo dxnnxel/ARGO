@@ -45,19 +45,26 @@ $enrolled = [];
 foreach (run($conn, 'SELECT user_id FROM enrollments WHERE subject_id = ?', 'i', [$subjectId]) as $r)
     $enrolled[(int) $r['user_id']] = true;
 
-function addMembers(mysqli $c, int $gid, int $sid, array $ids, array $enrolled): void {
+function addMembers(mysqli $c, int $gid, int $sid, int $setId, array $ids, array $enrolled): void {
     foreach ($ids as $uid) {
         $uid = (int) $uid;
         if (!isset($enrolled[$uid])) continue;
-        // unique (subject_id, user_id): a student already in another group is skipped
-        run($c, 'INSERT IGNORE INTO group_members (group_id, user_id, subject_id) VALUES (?,?,?)', 'iii', [$gid, $uid, $sid]);
+        // unique (set_id, user_id): a student already in another group of the same set is skipped
+        run($c, 'INSERT IGNORE INTO group_members (group_id, user_id, subject_id, set_id) VALUES (?,?,?,?)', 'iiii', [$gid, $uid, $sid, $setId]);
     }
 }
 function isGraded(mysqli $c, int $gid): bool {
     return (bool) run($c, 'SELECT 1 FROM group_scores WHERE group_id = ? LIMIT 1', 'i', [$gid]);
 }
-function ownGroup(mysqli $c, int $gid, int $sid): bool {
-    return (bool) run($c, 'SELECT 1 FROM class_groups WHERE id = ? AND subject_id = ?', 'ii', [$gid, $sid]);
+function setOwn(mysqli $c, int $setId, int $sid): bool {
+    return $setId > 0 && (bool) run($c, 'SELECT 1 FROM group_sets WHERE id = ? AND subject_id = ?', 'ii', [$setId, $sid]);
+}
+
+/* a class always has at least one group set; the newest one is the default */
+$latest = (int) (run($conn, 'SELECT id FROM group_sets WHERE subject_id = ? ORDER BY id DESC LIMIT 1', 'i', [$subjectId])[0]['id'] ?? 0);
+if (!$latest) {
+    run($conn, "INSERT INTO group_sets (subject_id, name) VALUES (?, 'Set 1')", 'i', [$subjectId]);
+    $latest = (int) $conn->insert_id;
 }
 
 /* ---------- actions ---------- */
@@ -66,21 +73,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = $_POST['action'] ?? '';
     $gid = (int) ($_POST['group_id'] ?? 0);
     $msg = '';
+    $setId = (int) ($_POST['set_id'] ?? 0);                 // the set the page was showing
+    if (!setOwn($conn, $setId, $subjectId)) $setId = $latest;
+    $goSet = $setId;                                         // the set to show after the action
+    $grp = $gid ? (run($conn, 'SELECT id, set_id FROM class_groups WHERE id = ? AND subject_id = ?', 'ii', [$gid, $subjectId])[0] ?? null) : null;
 
     if ($action === 'create_group') {
         $name = trim($_POST['name'] ?? '');
         if ($name === '') { $msg = 'Enter a group name.'; }
         else {
-            run($conn, 'INSERT INTO class_groups (subject_id, name) VALUES (?,?)', 'is', [$subjectId, mb_substr($name, 0, 80)]);
-            addMembers($conn, (int) $conn->insert_id, $subjectId, $_POST['members'] ?? [], $enrolled);
+            run($conn, 'INSERT INTO class_groups (subject_id, name, set_id) VALUES (?,?,?)', 'isi', [$subjectId, mb_substr($name, 0, 80), $setId]);
+            addMembers($conn, (int) $conn->insert_id, $subjectId, $setId, $_POST['members'] ?? [], $enrolled);
         }
 
     } elseif ($action === 'set_members') {
-        if (!ownGroup($conn, $gid, $subjectId)) $msg = 'Group not found.';
-        elseif (isGraded($conn, $gid)) $msg = 'This group is already graded, so its members are locked.';
+        if (!$grp) $msg = 'Group not found.';
+        elseif (isGraded($conn, $gid)) $msg = 'This group is already graded, so its members are locked. Create a new group set to change the groups for the next activity.';
         else {
             run($conn, 'DELETE FROM group_members WHERE group_id = ?', 'i', [$gid]);
-            addMembers($conn, $gid, $subjectId, $_POST['members'] ?? [], $enrolled);
+            addMembers($conn, $gid, $subjectId, (int) $grp['set_id'], $_POST['members'] ?? [], $enrolled);
         }
 
     } elseif ($action === 'add_group_activity') {
@@ -90,7 +101,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $comp = (($_POST['component'] ?? 'lec') === 'lab' && $lab) ? 'lab' : 'lec';
         if (in_array($term, ['midterm', 'finals'], true) && $max > 0) {
             for ($i = 0; $i < $count; $i++)
-                run($conn, "INSERT INTO activities (subject_id, term, category, max_score, is_group, component) VALUES (?,?, 'activity', ?, 1, ?)", 'isds', [$subjectId, $term, $max, $comp]);
+                run($conn, "INSERT INTO activities (subject_id, term, category, max_score, is_group, component, group_set_id) VALUES (?,?, 'activity', ?, 1, ?, ?)", 'isdsi', [$subjectId, $term, $max, $comp, $setId]);
         } else { $msg = 'Invalid group activity details.'; }
 
     } elseif ($action === 'remove_group_activity') {
@@ -102,15 +113,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
     } elseif ($action === 'remove_group') {
-        if (!ownGroup($conn, $gid, $subjectId)) $msg = 'Group not found.';
-        else run($conn, 'DELETE FROM class_groups WHERE id = ?', 'i', [$gid]);   // members' scores stay in activity_scores
+        if (!$grp) $msg = 'Group not found.';
+        else {
+            run($conn, 'DELETE FROM group_members WHERE group_id = ?', 'i', [$gid]);
+            run($conn, 'DELETE FROM class_groups WHERE id = ?', 'i', [$gid]);   // members' scores stay in activity_scores
+        }
 
     } elseif ($action === 'grade_group') {
         $aid = (int) ($_POST['activity_id'] ?? 0);
         $val = trim((string) ($_POST['score'] ?? ''));
-        $act = run($conn, "SELECT max_score FROM activities WHERE id = ? AND subject_id = ? AND is_group = 1", 'ii', [$aid, $subjectId])[0] ?? null;
-        $mem = ownGroup($conn, $gid, $subjectId) ? run($conn, 'SELECT user_id FROM group_members WHERE group_id = ?', 'i', [$gid]) : [];
+        $act = run($conn, "SELECT max_score, group_set_id FROM activities WHERE id = ? AND subject_id = ? AND is_group = 1", 'ii', [$aid, $subjectId])[0] ?? null;
+        $mem = $grp ? run($conn, 'SELECT user_id FROM group_members WHERE group_id = ?', 'i', [$gid]) : [];
         if (!$act || !$mem)                                   $msg = 'Pick a group with members and an activity.';
+        elseif ((int) $act['group_set_id'] !== (int) $grp['set_id']) $msg = 'That activity belongs to a different group set.';
         elseif (!is_numeric($val) || $val < 0 || $val > $act['max_score']) $msg = 'The score must be between 0 and ' . num($act['max_score']) . '.';
         elseif (run($conn, 'SELECT 1 FROM group_scores WHERE group_id = ? AND activity_id = ?', 'ii', [$gid, $aid])) $msg = 'This group already has a grade for that activity. It cannot be changed.';
         else {
@@ -120,23 +135,71 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 run($conn, 'INSERT IGNORE INTO activity_scores (activity_id, user_id, score) VALUES (?,?,?)', 'iid', [$aid, (int) $m['user_id'], (float) $val]);
             $conn->commit();
         }
+
+    } elseif ($action === 'create_set') {
+        /* a new arrangement of groups. Pre-fill: copy the groups + members of an existing set, only the group names, or start empty */
+        $name = trim($_POST['set_name'] ?? '');
+        $mode = $_POST['copy_mode'] ?? 'members';
+        $src  = (int) ($_POST['source_set'] ?? 0);
+        if (!in_array($mode, ['members', 'names', 'empty'], true)) $mode = 'members';
+        if ($mode !== 'empty' && !setOwn($conn, $src, $subjectId)) $mode = 'empty';
+        if ($name === '') $name = 'Set ' . (count(run($conn, 'SELECT id FROM group_sets WHERE subject_id = ?', 'i', [$subjectId])) + 1);
+        $conn->begin_transaction();
+        run($conn, 'INSERT INTO group_sets (subject_id, name) VALUES (?,?)', 'is', [$subjectId, mb_substr($name, 0, 80)]);
+        $new = (int) $conn->insert_id;
+        if ($mode !== 'empty') {
+            foreach (run($conn, 'SELECT id, name FROM class_groups WHERE set_id = ? AND subject_id = ? ORDER BY id', 'ii', [$src, $subjectId]) as $g) {
+                run($conn, 'INSERT INTO class_groups (subject_id, name, set_id) VALUES (?,?,?)', 'isi', [$subjectId, $g['name'], $new]);
+                $ng = (int) $conn->insert_id;
+                if ($mode === 'members')   // only students who are still enrolled are carried over
+                    run($conn, 'INSERT IGNORE INTO group_members (group_id, user_id, subject_id, set_id)
+                                SELECT ?, gm.user_id, gm.subject_id, ? FROM group_members gm
+                                  JOIN enrollments e ON e.user_id = gm.user_id AND e.subject_id = gm.subject_id
+                                 WHERE gm.group_id = ?', 'iii', [$ng, $new, (int) $g['id']]);
+            }
+        }
+        $conn->commit();
+        $goSet = $new;
+
+    } elseif ($action === 'remove_set') {
+        $rid = (int) ($_POST['remove_set_id'] ?? 0);
+        $howMany = count(run($conn, 'SELECT id FROM group_sets WHERE subject_id = ?', 'i', [$subjectId]));
+        if (!setOwn($conn, $rid, $subjectId))                $msg = 'Group set not found.';
+        elseif ($howMany < 2)                                $msg = 'A class needs at least one group set.';
+        elseif (run($conn, 'SELECT 1 FROM activities WHERE group_set_id = ? AND is_group = 1 LIMIT 1', 'i', [$rid]))
+                                                             $msg = 'A group activity uses this set, so it cannot be removed.';
+        else {
+            run($conn, 'DELETE FROM group_members WHERE set_id = ?', 'i', [$rid]);
+            run($conn, 'DELETE FROM class_groups WHERE set_id = ? AND subject_id = ?', 'ii', [$rid, $subjectId]);
+            run($conn, 'DELETE FROM group_sets WHERE id = ? AND subject_id = ?', 'ii', [$rid, $subjectId]);
+            if ($rid === $setId) $goSet = 0;
+        }
     }
     if ($msg !== '') $_SESSION['flash'] = $msg;
-    header('Location: groups.php?subject_id=' . $subjectId);
+    header('Location: groups.php?subject_id=' . $subjectId . ($goSet ? '&set_id=' . $goSet : ''));
     exit;
 }
 $flash = $_SESSION['flash'] ?? '';
 unset($_SESSION['flash']);
 
 /* ---------- load ---------- */
-// Group activities only, numbered per term the same way list.php numbers them
-$labels = []; $acts = [];
+$sets = run($conn, 'SELECT id, name FROM group_sets WHERE subject_id = ? ORDER BY id', 'i', [$subjectId]);
+$curSet = (int) ($_GET['set_id'] ?? 0);
+if (!setOwn($conn, $curSet, $subjectId)) $curSet = $latest;       // default: the newest set
+$setName = array_column($sets, 'name', 'id');
+
+// Group activities, numbered per term the same way list.php numbers them. Each one uses one group set.
+$labels = []; $acts = []; $actsCur = []; $usedBy = [];
 $n = [];
-foreach (run($conn, 'SELECT id, term, max_score, component FROM activities WHERE subject_id = ? AND is_group = 1 ORDER BY id', 'i', [$subjectId]) as $a) {
+foreach (run($conn, 'SELECT id, term, max_score, component, group_set_id FROM activities WHERE subject_id = ? AND is_group = 1 ORDER BY id', 'i', [$subjectId]) as $a) {
     $k = $a['term'] . '|' . (($a['component'] ?? 'lec') === 'lab' ? 'lab' : 'lec');     // numbered per term and lecture/lab, same as list.php
     $n[$k] = ($n[$k] ?? 0) + 1;
     $labels[(int) $a['id']] = ($a['term'] === 'midterm' ? 'Midterms' : 'Finals') . ' ' . ($lab ? (($a['component'] ?? 'lec') === 'lab' ? 'Lab ' : 'Lec ') : '') . 'Group Activity ' . $n[$k];
-    $acts[] = ['id' => (int) $a['id'], 'label' => $labels[(int) $a['id']], 'max' => (float) $a['max_score']];
+    $row = ['id' => (int) $a['id'], 'label' => $labels[(int) $a['id']], 'max' => (float) $a['max_score'],
+            'set' => (int) $a['group_set_id'], 'setName' => $setName[(int) $a['group_set_id']] ?? ''];
+    $acts[] = $row;
+    $usedBy[$row['set']][] = $row['label'];
+    if ($row['set'] === $curSet) $actsCur[] = $row;
 }
 
 function fullName(array $r): string {
@@ -147,15 +210,15 @@ $students = run($conn, 'SELECT u.id AS user_id, u.email, COALESCE(sp.student_id,
                           FROM enrollments e JOIN users u ON u.id = e.user_id
                           LEFT JOIN student_profiles sp ON sp.user_id = u.id
                          WHERE e.subject_id = ? ORDER BY sp.last_name, sp.first_name, u.id', 'i', [$subjectId]);
-$groups = run($conn, 'SELECT id, name FROM class_groups WHERE subject_id = ? ORDER BY name, id', 'i', [$subjectId]);
+$groups = run($conn, 'SELECT id, name FROM class_groups WHERE subject_id = ? AND set_id = ? ORDER BY name, id', 'ii', [$subjectId, $curSet]);
 
 $byGroup = []; $inGroup = [];
-foreach (run($conn, 'SELECT gm.group_id, gm.user_id FROM group_members gm WHERE gm.subject_id = ?', 'i', [$subjectId]) as $r) {
+foreach (run($conn, 'SELECT gm.group_id, gm.user_id FROM group_members gm WHERE gm.set_id = ?', 'i', [$curSet]) as $r) {
     $byGroup[(int) $r['group_id']][] = (int) $r['user_id'];
     $inGroup[(int) $r['user_id']] = (int) $r['group_id'];
 }
 $gScores = [];
-foreach (run($conn, 'SELECT gs.group_id, gs.activity_id, gs.score FROM group_scores gs JOIN class_groups g ON g.id = gs.group_id WHERE g.subject_id = ? ORDER BY gs.activity_id', 'i', [$subjectId]) as $r)
+foreach (run($conn, 'SELECT gs.group_id, gs.activity_id, gs.score FROM group_scores gs JOIN class_groups g ON g.id = gs.group_id WHERE g.subject_id = ? AND g.set_id = ? ORDER BY gs.activity_id', 'ii', [$subjectId, $curSet]) as $r)
     $gScores[(int) $r['group_id']][(int) $r['activity_id']] = (float) $r['score'];
 $maxOf = array_column($acts, 'max', 'id');
 
@@ -168,10 +231,13 @@ $ungrouped = count($students) - $grouped;
 $graded = count($gScores);
 
 $js = [
+  'set'      => $curSet,
+  'sets'     => array_map(fn($x) => ['id' => (int) $x['id'], 'name' => $x['name'], 'used' => count($usedBy[(int) $x['id']] ?? [])], $sets),
   'students' => array_map(fn($s) => ['id' => (int) $s['user_id'], 'no' => $s['student_no'], 'name' => fullName($s), 'gid' => $inGroup[(int) $s['user_id']] ?? 0], $students),
   'groups'   => array_map(fn($g) => ['id' => (int) $g['id'], 'name' => $g['name'], 'count' => count($byGroup[(int) $g['id']] ?? []),
                   'locked' => isset($gScores[(int) $g['id']]), 'graded' => array_keys($gScores[(int) $g['id']] ?? [])], $groups),
-  'acts'     => $acts,
+  'acts'     => $actsCur,      // group activities of the set on screen (these can be graded here)
+  'allActs'  => $acts,         // every group activity of the class (for removing)
 ];
 ?>
 <!DOCTYPE html>
@@ -183,7 +249,12 @@ $js = [
         <link rel="stylesheet" href="argo.css?v=3">
         <link rel="stylesheet" href="responsive.css?v=2">
         <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
-   
+        <style>
+          .set-bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:0 0 14px;padding:12px 16px;background:#eef6f1;border:1px solid #cfe3d8;border-radius:12px;font-size:13px;color:#1b4d3a}
+          .set-bar b{font-size:11px;letter-spacing:.08em}
+          .set-bar select{height:36px;padding:0 10px;border:1.5px solid #cdd9d2;border-radius:8px;font:inherit;background:#fff;color:#1f2a24}
+          .set-bar .set-use{color:#4b5f55}
+        </style>
     </head>
     <body>
 
@@ -242,6 +313,15 @@ $js = [
         <div class="info-item"><span class="info-label">SEMESTER:</span><span class="info-value"><?= h(strtoupper($subject['semester'])) ?></span></div>
       </div>
 
+      <!-- which arrangement of groups is on screen -->
+      <div class="set-bar">
+        <b>GROUP SET</b>
+        <select id="setPick" aria-label="Group set" onchange="location.href='groups.php?subject_id=<?= $subjectId ?>&amp;set_id=' + this.value">
+          <?php foreach ($sets as $x): ?><option value="<?= (int) $x['id'] ?>"<?= (int) $x['id'] === $curSet ? ' selected' : '' ?>><?= h($x['name']) ?></option><?php endforeach; ?>
+        </select>
+        <span class="set-use"><?= !empty($usedBy[$curSet]) ? 'Used by: ' . h(implode(', ', $usedBy[$curSet])) : 'No group activity uses this set yet.' ?></span>
+      </div>
+
       <!-- list of groups and their members -->
       <div class="table-container">
         <table>
@@ -255,7 +335,7 @@ $js = [
           </thead>
           <tbody>
           <?php if (!$groups): ?>
-            <tr><td colspan="4" style="text-align:center;padding:24px">No groups yet. Use CREATE GROUP to set up the first one.</td></tr>
+            <tr><td colspan="4" style="text-align:center;padding:24px">No groups in this set yet. Use CREATE GROUP to set up the first one, or start a new set from an existing one.</td></tr>
           <?php endif; ?>
           <?php foreach ($groups as $g):
                 $gid = (int) $g['id']; $mem = $byGroup[$gid] ?? []; $rs = max(1, count($mem)); $gs = $gScores[$gid] ?? []; ?>
@@ -302,9 +382,11 @@ $js = [
         <div class="subsum-actions">
           <button type="button" id="btnCreate" class="subsum-btn subsum-btn-approve"><i class="fas fa-plus"></i> CREATE GROUP</button>
           <button type="button" id="btnMembers" class="subsum-btn subsum-btn-approve"><i class="fas fa-user-plus"></i> ASSIGN MEMBERS</button>
+          <button type="button" id="btnNewSet" class="subsum-btn subsum-btn-approve"><i class="fas fa-layer-group"></i> NEW GROUP SET</button>
           <button type="button" id="btnAddAct" class="subsum-btn subsum-btn-approve"><i class="fas fa-plus-square"></i> ADD GROUP ACTIVITIES</button>
           <button type="button" id="btnGrade" class="subsum-btn subsum-btn-approve"><i class="fas fa-pen"></i> GRADE GROUP</button>
           <button type="button" id="btnRemove" class="subsum-btn subsum-btn-return"><i class="fas fa-trash"></i> REMOVE GROUP</button>
+          <button type="button" id="btnRemoveSet" class="subsum-btn subsum-btn-return"><i class="fas fa-trash"></i> REMOVE GROUP SET</button>
           <button type="button" id="btnRemoveAct" class="subsum-btn subsum-btn-return"><i class="fas fa-trash"></i> REMOVE GROUP ACTIVITIES</button>
           <a href="index.php" style="text-decoration: none;">
             <button type="button" class="subsum-btn subsum-btn-back">&larr; Back to Classes</button>
@@ -312,8 +394,8 @@ $js = [
         </div>
 
         <div class="subsum-note">
-          <h3 class="subsum-note-title">One-time group grade</h3>
-          <p class="subsum-note-text">A group grade is given once per activity. It is copied to every member and appears in the Student List automatically. Graded groups are locked.</p>
+          <h3 class="subsum-note-title">Make a set of Students</h3>
+          <p class="subsum-note-text">Create Your Group</p>
         </div>
       </aside>
     </div>
@@ -323,6 +405,7 @@ $js = [
       <form method="post" action="groups.php?subject_id=<?= $subjectId ?>">
         <input type="hidden" name="csrf" value="<?= h($_SESSION['csrf']) ?>">
         <input type="hidden" name="action" value="create_group">
+        <input type="hidden" name="set_id" value="<?= $curSet ?>">
         <input type="hidden" name="subject_id" value="<?= $subjectId ?>">
         <div class="dlg-head">
           <div class="dlg-icon"><i class="fas fa-plus"></i></div>
@@ -342,10 +425,11 @@ $js = [
       <form method="post" action="groups.php?subject_id=<?= $subjectId ?>">
         <input type="hidden" name="csrf" value="<?= h($_SESSION['csrf']) ?>">
         <input type="hidden" name="action" value="set_members">
+        <input type="hidden" name="set_id" value="<?= $curSet ?>">
         <input type="hidden" name="subject_id" value="<?= $subjectId ?>">
         <div class="dlg-head">
           <div class="dlg-icon"><i class="fas fa-user-plus"></i></div>
-          <div><h3>Assign members</h3><p>Each student can belong to one group only</p></div>
+          <div><h3>Assign members</h3><p>Each student can belong to one group per set</p></div>
           <button type="button" class="dlg-x" data-close aria-label="Close">&times;</button>
         </div>
         <div class="dlg-body">
@@ -361,6 +445,7 @@ $js = [
       <form method="post" action="groups.php?subject_id=<?= $subjectId ?>" onsubmit="return confirm('Give this grade to every member? Once saved it cannot be changed.')">
         <input type="hidden" name="csrf" value="<?= h($_SESSION['csrf']) ?>">
         <input type="hidden" name="action" value="grade_group">
+        <input type="hidden" name="set_id" value="<?= $curSet ?>">
         <input type="hidden" name="subject_id" value="<?= $subjectId ?>">
         <div class="dlg-head">
           <div class="dlg-icon"><i class="fas fa-pen"></i></div>
@@ -396,6 +481,12 @@ $js = [
               <label class="pill"><input type="radio" name="term" value="finals"><span>Finals</span></label>
             </div>
           </div>
+          <div class="dlg-field">
+            <label class="dlg-label" for="gaSet">Group set </label>
+            <select id="gaSet" name="set_id" style="width:100%;height:42px;padding:0 10px;border:1.5px solid #cdd9d2;border-radius:10px;font:inherit">
+              <?php foreach ($sets as $x): ?><option value="<?= (int) $x['id'] ?>"<?= (int) $x['id'] === $curSet ? ' selected' : '' ?>><?= h($x['name']) ?></option><?php endforeach; ?>
+            </select>
+          </div>
           <?php if ($lab): ?>
           <div class="dlg-field">
             <span class="dlg-label">Counts as</span>
@@ -414,11 +505,61 @@ $js = [
       </form>
     </dialog>
 
+    <!-- new group set (pre-filled from an existing one) -->
+    <dialog id="newSetDialog" class="argo-dialog">
+      <form method="post" action="groups.php?subject_id=<?= $subjectId ?>">
+        <input type="hidden" name="csrf" value="<?= h($_SESSION['csrf']) ?>">
+        <input type="hidden" name="action" value="create_set">
+        <input type="hidden" name="subject_id" value="<?= $subjectId ?>">
+        <input type="hidden" name="set_id" value="<?= $curSet ?>">
+        <div class="dlg-head">
+          <div class="dlg-icon"><i class="fas fa-layer-group"></i></div>
+          <div><h3>New group set</h3><p><?= h($subject['code']) ?> &middot; a new arrangement of groups for the next activities</p></div>
+          <button type="button" class="dlg-x" data-close aria-label="Close">&times;</button>
+        </div>
+        <div class="dlg-body">
+          <div class="dlg-field"><label class="dlg-label" for="nsName">Set name (optional)</label><input class="txt" type="text" id="nsName" name="set_name" maxlength="80" placeholder="Set <?= count($sets) + 1 ?>"></div>
+          <div class="dlg-field">
+            <span class="dlg-label">Start from</span>
+            <div class="pills">
+              <label class="pill"><input type="radio" name="copy_mode" value="members" checked><span>Groups + members</span></label>
+              <label class="pill"><input type="radio" name="copy_mode" value="names"><span>Group names only</span></label>
+              <label class="pill"><input type="radio" name="copy_mode" value="empty"><span>Empty</span></label>
+            </div>
+          </div>
+          <div class="dlg-field" id="nsSrcField"><label class="dlg-label" for="nsSrc">Copy from</label><select id="nsSrc" name="source_set" style="width:100%;height:42px;padding:0 10px;border:1.5px solid #cdd9d2;border-radius:10px;font:inherit"></select></div>
+          <div class="preview"> Make your changes in the new set, add your next group activity.</div>
+        </div>
+        <div class="dlg-foot"><button type="button" class="btn" data-close>Cancel</button><button type="submit" class="btn btn-primary">Create set</button></div>
+      </form>
+    </dialog>
+
+    <!-- remove group set -->
+    <dialog id="removeSetDialog" class="argo-dialog">
+      <form method="post" action="groups.php?subject_id=<?= $subjectId ?>" onsubmit="return confirm('Remove this group set and its groups?')">
+        <input type="hidden" name="csrf" value="<?= h($_SESSION['csrf']) ?>">
+        <input type="hidden" name="action" value="remove_set">
+        <input type="hidden" name="subject_id" value="<?= $subjectId ?>">
+        <input type="hidden" name="set_id" value="<?= $curSet ?>">
+        <div class="dlg-head" style="background:linear-gradient(135deg,#7a1f16,#c0392b)">
+          <div class="dlg-icon"><i class="fas fa-trash"></i></div>
+          <div><h3>Remove group set</h3><p>Only sets no group activity uses</p></div>
+          <button type="button" class="dlg-x" data-close aria-label="Close">&times;</button>
+        </div>
+        <div class="dlg-body">
+          <div class="dlg-field"><label class="dlg-label" for="rsSet">Group set</label><select id="rsSet" name="remove_set_id" style="width:100%;height:42px;padding:0 10px;border:1.5px solid #cdd9d2;border-radius:10px;font:inherit"></select></div>
+          <div class="warn">The set's groups and members are deleted. Scores already given to students are never affected.</div>
+        </div>
+        <div class="dlg-foot"><button type="button" class="btn" data-close>Cancel</button><button type="submit" class="btn btn-danger">Remove</button></div>
+      </form>
+    </dialog>
+
     <!-- remove group activity -->
     <dialog id="removeActDialog" class="argo-dialog">
       <form method="post" action="groups.php?subject_id=<?= $subjectId ?>" onsubmit="return confirm('Remove this group activity and every group grade and student score given for it?')">
         <input type="hidden" name="csrf" value="<?= h($_SESSION['csrf']) ?>">
         <input type="hidden" name="action" value="remove_group_activity">
+        <input type="hidden" name="set_id" value="<?= $curSet ?>">
         <input type="hidden" name="subject_id" value="<?= $subjectId ?>">
         <div class="dlg-head" style="background:linear-gradient(135deg,#7a1f16,#c0392b)">
           <div class="dlg-icon"><i class="fas fa-trash"></i></div>
@@ -438,6 +579,7 @@ $js = [
       <form method="post" action="groups.php?subject_id=<?= $subjectId ?>" onsubmit="return confirm('Remove this group? Scores already given to its members stay in the Student List.')">
         <input type="hidden" name="csrf" value="<?= h($_SESSION['csrf']) ?>">
         <input type="hidden" name="action" value="remove_group">
+        <input type="hidden" name="set_id" value="<?= $curSet ?>">
         <input type="hidden" name="subject_id" value="<?= $subjectId ?>">
         <div class="dlg-head" style="background:linear-gradient(135deg,#7a1f16,#c0392b)">
           <div class="dlg-icon"><i class="fas fa-trash"></i></div>
@@ -491,7 +633,7 @@ $js = [
   }
   $('btnGrade').onclick = function () {
     var ok = D.groups.filter(function (g) { return g.count > 0; });
-    if (!need(D.acts, 'Add a group activity first (ADD GROUP ACTIVITIES).')) return;
+    if (!need(D.acts, 'No group activity uses this set yet. Add one (ADD GROUP ACTIVITIES) and pick this set, or switch to another set.')) return;
     if (!need(ok, 'Add members to a group before grading it.')) return;
     fillSelect($('gGroup'), ok, function (g) { return g.name + ' (' + g.count + ' members)'; });
     actOptions(); $('gradeDialog').showModal();
@@ -504,11 +646,28 @@ $js = [
 
   $('btnAddAct').onclick = function () { $('addActDialog').showModal(); };
   $('btnRemoveAct').onclick = function () {
-    if (!need(D.acts, 'There are no group activities to remove.')) return;
-    $('removeActList').innerHTML = D.acts.map(function (a, i) {
-      return '<label class="item"><input type="radio" name="activity_id" value="' + a.id + '"' + (i ? '' : ' checked') + '><span>' + esc(a.label) + '</span><small>' + a.max + ' pts</small></label>';
+    if (!need(D.allActs, 'There are no group activities to remove.')) return;
+    $('removeActList').innerHTML = D.allActs.map(function (a, i) {
+      return '<label class="item"><input type="radio" name="activity_id" value="' + a.id + '"' + (i ? '' : ' checked') + '><span>' + esc(a.label) + '</span><small>' + esc(a.setName) + ' &middot; ' + a.max + ' pts</small></label>';
     }).join('');
     $('removeActDialog').showModal();
+  };
+
+  /* group sets */
+  $('btnNewSet').onclick = function () {
+    fillSelect($('nsSrc'), D.sets, function (x) { return x.name; });
+    $('nsSrc').value = D.set;
+    $('newSetDialog').showModal();
+  };
+  document.querySelectorAll('#newSetDialog input[name="copy_mode"]').forEach(function (r) {
+    r.onchange = function () { $('nsSrcField').style.display = this.value === 'empty' ? 'none' : ''; };
+  });
+  $('btnRemoveSet').onclick = function () {
+    var free = D.sets.filter(function (x) { return x.used === 0; });
+    if (D.sets.length < 2) { alert('A class needs at least one group set.'); return; }
+    if (!need(free, 'Every group set is used by a group activity, so none can be removed.')) return;
+    fillSelect($('rsSet'), free, function (x) { return x.name; });
+    $('removeSetDialog').showModal();
   };
 
   $('btnRemove').onclick = function () {

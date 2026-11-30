@@ -46,9 +46,53 @@ function argo_migrate(mysqli $c): void {
     $cat = $c->query("SHOW COLUMNS FROM activities LIKE 'category'")->fetch_assoc();
     if ($cat && stripos((string) $cat['Type'], 'enum') !== false)      // ENUM -> VARCHAR so new types fit
         $c->query('ALTER TABLE activities MODIFY category VARCHAR(20) NOT NULL');
+    argo_migrate_group_sets($c);
     /* old single "exam" rows -> midterm exam / final exam (does nothing when there are none) */
     $c->query("UPDATE activities SET category = 'midterm_exam' WHERE category = 'exam' AND term = 'midterm'");
     $c->query("UPDATE activities SET category = 'final_exam'   WHERE category = 'exam' AND term = 'finals'");
+}
+/* Group sets: every group belongs to a "set" (one arrangement of groups), and every group activity uses one set.
+   A student can be in one group PER SET instead of one group per subject.
+   Safe to repeat; old classes get a "Set 1" that holds their existing groups and group activities. */
+function argo_migrate_group_sets(mysqli $c): void {
+    try {
+        $c->query('CREATE TABLE IF NOT EXISTS group_sets (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            subject_id INT NOT NULL,
+            name VARCHAR(80) NOT NULL,
+            created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            KEY idx_group_sets_subject (subject_id)
+        ) ENGINE=InnoDB');
+        if (!$c->query("SHOW COLUMNS FROM class_groups LIKE 'set_id'")->num_rows)
+            $c->query('ALTER TABLE class_groups ADD COLUMN set_id INT NOT NULL DEFAULT 0');
+        if (!$c->query("SHOW COLUMNS FROM group_members LIKE 'set_id'")->num_rows)
+            $c->query('ALTER TABLE group_members ADD COLUMN set_id INT NOT NULL DEFAULT 0');
+        if (!$c->query("SHOW COLUMNS FROM activities LIKE 'group_set_id'")->num_rows)
+            $c->query('ALTER TABLE activities ADD COLUMN group_set_id INT NOT NULL DEFAULT 0');
+
+        /* old data -> "Set 1" of its subject */
+        $subs = $c->query('SELECT DISTINCT subject_id FROM class_groups WHERE set_id = 0
+                           UNION SELECT DISTINCT subject_id FROM activities WHERE is_group = 1 AND group_set_id = 0');
+        foreach ($subs->fetch_all(MYSQLI_ASSOC) as $r) {
+            $sid = (int) $r['subject_id'];
+            $c->query("INSERT INTO group_sets (subject_id, name) VALUES ($sid, 'Set 1')");
+            $set = (int) $c->insert_id;
+            $c->query("UPDATE class_groups SET set_id = $set WHERE subject_id = $sid AND set_id = 0");
+            $c->query("UPDATE activities SET group_set_id = $set WHERE subject_id = $sid AND is_group = 1 AND group_set_id = 0");
+        }
+        $c->query('UPDATE group_members gm JOIN class_groups g ON g.id = gm.group_id SET gm.set_id = g.set_id WHERE gm.set_id = 0');
+
+        /* one group per subject  ->  one group per set */
+        $idx = [];
+        foreach ($c->query('SHOW INDEX FROM group_members')->fetch_all(MYSQLI_ASSOC) as $i) $idx[$i['Key_name']] = true;
+        if (!isset($idx['one_group_per_set'])) {
+            if (!isset($idx['idx_gm_subject'])) $c->query('ALTER TABLE group_members ADD INDEX idx_gm_subject (subject_id)');  // keeps any foreign key on subject_id happy
+            if (isset($idx['one_group_per_subject'])) $c->query('ALTER TABLE group_members DROP INDEX one_group_per_subject');
+            $c->query('ALTER TABLE group_members ADD UNIQUE one_group_per_set (set_id, user_id)');
+        }
+    } catch (Throwable $e) {
+        error_log('ARGO group-set upgrade: ' . $e->getMessage());   // see migration.sql to run these steps by hand
+    }
 }
 if (isset($conn) && $conn instanceof mysqli) argo_migrate($conn);
 
