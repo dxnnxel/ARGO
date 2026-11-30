@@ -1988,7 +1988,7 @@ tbody tr:hover {
 }
 
  /*approval table*/
- style>.subsum-btn:disabled{opacity:.45;cursor:not-allowed}.decided{margin:10px 0 0;font-size:12px;font-weight:700}</style>
+.subsum-btn:disabled{opacity:.45;cursor:not-allowed}.decided{margin:10px 0 0;font-size:12px;font-weight:700}
 .revpage-main {
   min-width: 0;                        
   padding: 12px;
