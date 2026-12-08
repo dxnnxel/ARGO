@@ -24,7 +24,7 @@ img, svg { max-width: 100%; }
   padding: 0 1rem;
   font-size: inherit;
 }
-.header-wrapper .header-center p { font-size: clamp(14px, 1.3vw, 17px); }
+.header-wrapper .header-center p { font-size: clamp(20px, 1.3vw, 17px); }
 .header-wrapper .header-center .text-2 { font-size: clamp(10px, 0.9vw, 12px); }
 .header-right { flex: 0 0 auto; }
 
@@ -275,32 +275,79 @@ th, td { padding: 15px clamp(8px, 1vw, 15px); }
 }
 
 /* Sidebar becomes a top bar */
+/* ===== Mobile: sidebar becomes a slide-in drawer ===== */
+.nav-toggle { display: none; }          /* hidden on PC / laptop */
+.nav-backdrop { display: none; }
+
 @media (max-width: 900px) {
   body { flex-direction: column; }
-  .sidebar {
-    position: static;
-    width: 100%;
-    height: auto;
-    overflow: visible;
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px 16px;
-    padding: 8px 16px;
-    border-right: 0;
-    border-bottom: 1px solid var(--sb-line);
-  }
-  .sidebar .brand { margin: 6px 0; }
-  .sidebar .sys-description { display: none; }
-  .sidebar .student_card { margin: 0; }
-  .sidebar .menu { height: auto; width: 100%; display: flex; flex-wrap: wrap; gap: 4px; }
-  .menu li { padding: 0.25rem 0.5rem; margin: 0; font-size: 1rem; }
-  .menu a { padding: 6px 8px; }
-  .menu i { margin-right: 8px; }
   .main-content { min-height: 0; }
   .ins-dashboard-container { grid-template-columns: minmax(0, 1fr); }
-}
 
+  /* the sidebar slides in from the left */
+  .sidebar,
+  .admin-shell .sidebar {
+    position: fixed;
+    top: 0; left: 0;
+    width: 280px; max-width: 85vw;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    padding: 16px;
+    background: #fff;
+    border-right: 1px solid var(--sb-line);
+    transform: translateX(-100%);
+    transition: transform .25s ease;
+    z-index: 1000;
+  }
+  body.nav-open .sidebar { transform: translateX(0); }
+
+  .sidebar .menu { height: auto; width: 100%; display: block; }
+
+  /* dark overlay behind the drawer */
+  .nav-backdrop {
+    display: block;
+    position: fixed; inset: 0;
+    background: rgba(0, 0, 0, .45);
+    opacity: 0; pointer-events: none;
+    transition: opacity .25s ease;
+    z-index: 999;
+  }
+  body.nav-open .nav-backdrop { opacity: 1; pointer-events: auto; }
+  body.nav-open { overflow: hidden; }
+
+  /* the 3-line button */
+  .nav-toggle {
+    display: inline-flex;
+    align-items: center; justify-content: center;
+    width: 40px; height: 40px;
+    flex: 0 0 auto;
+    margin-right: 8px;
+    border: 1px solid #d3ddd7;
+    border-radius: 10px;
+    background: #fff;
+    color: #194b32;
+    cursor: pointer;
+  }
+  .nav-toggle:hover { background: #e3eee7; }
+}
+/* ===== Subject cards inside the Classes container ===== */
+.main-page .card {
+  background: #eef4f0;                 /* light green tint, always on */
+  border: 2px solid #c5d3ca;           /* clear edge */
+  border-left: 5px solid #194b32;      /* dark green accent stripe */
+  border-radius: 12px;
+  padding: 18px 20px;
+  margin: 14px 0;                      /* space between subject cards */
+  box-shadow: 0 4px 8px rgba(17, 77, 50, 0.08);
+  transition: transform .15s ease, box-shadow .15s ease, background .15s ease;
+}
+.main-page .card:hover {
+  background: #c5d3ca;                 /* slightly deeper on hover */
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(17, 77, 50, 0.18);
+}
 /* Phones */
 @media (max-width: 700px) {
   .header-wrapper .profile-text,
@@ -312,4 +359,34 @@ th, td { padding: 15px clamp(8px, 1vw, 15px); }
   .b1 { min-width: 0; width: 100%; }
   .card-l, .card-l a { width: 100%; }
   .gr-card { border-radius: 12px; }
+}
+/* ===== Student grades page: make the card shrink and the table scroll inside it ===== */
+.card-container { min-width: 0; }
+
+.card-Consultation {
+  min-width: 0;          /* the real fix: lets the card shrink to the screen */
+  max-width: 100%;
+  overflow: hidden;      /* keeps the rounded corners clean */
+}
+
+.gr-table-wrap {
+  overflow-x: auto;                       /* the table scrolls sideways inside the card */
+  -webkit-overflow-scrolling: touch;
+}
+.gr-table { min-width: 560px; }           /* below this width, the table scrolls */
+
+@media (max-width: 700px) {
+  .card-container { padding: 12px; }
+  .card-Consultation { margin: 0; }
+  .gr-header { padding: 16px; }
+  .gr-table-wrap { padding: 0 12px 12px; }
+  .gr-table { font-size: 13px; }
+  .gr-footer {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 14px 16px;
+  }
+  .gr-overall { flex-wrap: wrap; gap: 8px; }
+  .gr-download-btn { width: 100%; }
 }

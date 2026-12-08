@@ -14,7 +14,7 @@ img, svg { max-width: 100%; }
     box-sizing: border-box;
 }
 body{
-    background:#EEF4F0;
+    background: #c5d3ca;;
     margin: 0;
     padding: 0px;
     display: flex;
@@ -34,7 +34,7 @@ body{
   --sb-accent: #1b4332;
   --sb-tint: #eef5f1;
   --sb-hover: #f3f5f4;
-  --sb-line: #eceeed;
+  --sb-line: #c5d3ca;
   padding: 0px 16px;
   background: #fff;
   border-right: 1px solid var(--sb-line);
@@ -44,7 +44,7 @@ body{
   flex-direction: column;
   gap: 24px;
   flex: 0 0 auto;
-  width: clamp(230px, 20vw, 350px);
+  width: clamp(230px, 20vw, 280px);
   height: 100vh;
   min-height: 0;
   align-self: flex-start;
@@ -100,11 +100,11 @@ body{
     color: #000000;
     margin-bottom: 5px;
     align-items: center;
-    font-size: large;
+    font-size: 16px;
 }
 .menu i{
     margin-right:20px;
-     width: 20px;
+    width: 20px;
     text-align: center;
 }
 .menu a{
@@ -144,10 +144,11 @@ body{
 }
 .menu li a:hover span::after{
     transform: scaleX(1);
+    
 }
 .menu li,
-.active{
-    color: #1f6b45;
+.active {
+    color: #14452d; 
     background: transparent;
     box-shadow: none;
     font-weight: 600;
@@ -155,6 +156,7 @@ body{
 .menu li a .active span::after{
     transform: scaleX(1);
 }
+
 .sidebar-logo{
     width: 48px;
     height: 48px;
@@ -290,7 +292,7 @@ body{
     display: grid; 
     flex: 1 1 0;
     min-height: 100vh;
-    grid-template-columns: minmax(0, 1fr);   /* lets wide tables scroll instead of widening the page */
+    grid-template-columns: minmax(0, 1fr);   
     align-content: start;
 }
 .header-wrapper{
@@ -302,11 +304,11 @@ body{
     background-color: #ffffff;
     border-style: solid;
     border-color:  rgba(4, 139, 92, 0.158);
-    border-width: 1px; 
+    border-width: 1px;  
 }
 .header-wrapper .header-center{
     position: absolute;
-    font-size: 1.5rem;
+    font-size: 2rem;
     padding: 5rem;
     align-items: center;
     display: relative;
@@ -314,7 +316,7 @@ body{
 }
 .header-wrapper .header-center p{
     color:#194b32;
-    font-size: 17px;
+    font-size: 20px;
     font-weight: bold;
 }
 .header-wrapper .header-center .text-2{
@@ -336,27 +338,7 @@ body{
   align-items: center;
   gap: 20px;
 }
-.bell-wrap {
-  position: relative;
-  cursor: pointer;
-}
- 
-.bell-wrap svg {
-  width: 20px;
-  height: 20px;
-  color: #4b5563;
-}
- 
-.bell-dot {
-  position: absolute;
-  top: -2px;
-  right: -2px;
-  width: 8px;
-  height: 8px;
-  background: #ef4444;
-  border-radius: 50%;
-  border: 2px solid #ffffff;
-}
+
 .main-page{
     padding: 80px 30px;
     background-color: #ffffff;
@@ -1927,6 +1909,20 @@ tbody tr:hover {
   cursor: pointer;
   transition: background 0.15s ease, border-color 0.15s ease, transform 0.05s ease;
 }
+
+.sidebar .menu li:has(> a > .subsum-btn) > a {
+  padding: 0;
+}
+
+.sidebar .menu .subsum-btn {
+  justify-content: flex-start;
+  text-align: left;
+}
+
+.sidebar .menu .subsum-btn i {
+  flex: 0 0 20px;
+  margin-right: 0;
+}
  
 .subsum-btn:active {
   transform: translateY(1px);
@@ -1935,7 +1931,7 @@ tbody tr:hover {
 .subsum-btn-approve {
   background: var(--subsum-green);
   border: 1px solid var(--subsum-green);
-  color: #fff;
+  color: #194b32;
 }
  
 .subsum-btn-approve:hover {
@@ -1945,7 +1941,7 @@ tbody tr:hover {
 .subsum-btn-return {
   background: #fff;
   border: 1px solid var(--subsum-red);
-  color: var(--subsum-red);
+  color: #5a0707
 }
  
 .subsum-btn-return:hover {
@@ -2251,7 +2247,7 @@ dialog.argo-dialog .warn{margin:4px 0 12px;padding:10px 12px;border-radius:10px;
             --ad-green: #246b4d;
             --ad-green-dark: #174a35;
             --ad-green-soft: #e6f1ec;
-            --ad-bg: #f3f6f4;
+            --ad-bg: #c5d3ca;;
             --ad-card: #ffffff;
             --ad-line: #e3e9e5;
             --ad-text: #14291f;
@@ -2266,7 +2262,7 @@ dialog.argo-dialog .warn{margin:4px 0 12px;padding:10px 12px;border-radius:10px;
         .admin-shell { display: flex; min-height: 100vh; background: var(--ad-bg); }
         .admin-shell .sidebar {
             position: sticky; top: 0; height: 100vh; overflow-y: auto;
-            flex: 0 0 auto; width: clamp(230px, 20vw, 350px);
+            flex: 0 0 auto; width: clamp(230px, 20vw, 280px);
         }
         .admin-main {
             flex: 1; min-width: 0; padding: 0;
@@ -2282,7 +2278,15 @@ dialog.argo-dialog .warn{margin:4px 0 12px;padding:10px 12px;border-radius:10px;
         }
         .topbar-left { display: flex; align-items: center; gap: 36px; min-width: 0; }
         .topbar-left img { height: 46px; width: auto; display: block; }
-        .topbar-title { margin: 0; font-size: 15px; font-weight: 700; color: var(--ad-green-dark); }
+        /* Admin header title = same style as "CvSU E-Grade" */
+        .topbar-title {
+            font-family: inherit;
+            font-size: clamp(20px, 1.3vw, 17px);  
+            font-weight: bold;
+            color: #194b32;
+            letter-spacing: normal;
+            line-height: normal;
+            margin: 0;}
         .topbar-right { display: flex; align-items: center; gap: 14px; }
         .topbar-user { display: flex; align-items: center; gap: 10px; }
         .topbar-avatar {
@@ -2291,13 +2295,11 @@ dialog.argo-dialog .warn{margin:4px 0 12px;padding:10px 12px;border-radius:10px;
         }
         .topbar-name { font-size: 11px; letter-spacing: .06em; font-weight: 600; text-transform: uppercase; line-height: 1.2; }
         .topbar-role { display: block; font-size: 8px; letter-spacing: .08em; font-weight: 700; color: var(--ad-green); text-transform: uppercase; }
-        .bell { position: relative; background: none; border: 0; padding: 6px; font-size: 16px; color: #333; cursor: pointer; }
-        .bell .badge-dot { position: absolute; top: 3px; right: 3px; width: 7px; height: 7px; border-radius: 50%; background: #e5484d; }
-        .bell:focus-visible { outline: 3px solid #9fd2b9; border-radius: 6px; }
+        
 
         /* Sidebar additions */
         .menu-label {
-            margin: 18px 0 6px; padding: 0 12px; font-size: 12px; opacity: .65;
+            margin: 18px 0 6px; padding: 0 12px; font-size: px; opacity: .65;
         }
         .menu a.active { font-weight: 700; }
 
@@ -2349,10 +2351,37 @@ dialog.argo-dialog .warn{margin:4px 0 12px;padding:10px 12px;border-radius:10px;
         .portal-card a:hover { background: var(--ad-green-dark); }
 
         /* Stats */
-        .stat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 24px; }
-        .stat { padding: 22px; display: flex; gap: 16px; align-items: flex-start; }
-        .stat .label { font-size: 14px; color: var(--ad-muted); }
-        .stat .value { font-size: 30px; font-weight: 700; color: var(--ad-green-dark); margin: 2px 0; }
+       .stat-grid {
+           display: grid;
+           grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); /* wraps automatically */
+           gap: 16px;
+           margin-bottom: 24px;
+        }
+        .stat {
+           margin: 0;               /* cancels .card's margin: 20px 0 */
+           gap: 16px;               /* cancels .card's gap: 44rem */
+           padding: 22px;
+           display: flex;
+           justify-content: flex-start;
+           align-items: center;
+           min-width: 0;
+        }
+        .stat > div:last-child { min-width: 0; }         
+        .stat .icon-box { flex: 0 0 auto; }
+        .stat .label {
+           position: static;        
+           inset: auto;
+           display: block;
+           font-size: 14px;
+           color: var(--ad-muted);
+        }
+        .stat .value {
+           font-size: clamp(22px, 2.4vw, 30px);
+           font-weight: 700;
+           color: var(--ad-green-dark);
+           margin: 2px 0;
+           line-height: 1.15;
+        }
         .stat .note { font-size: 12px; color: var(--ad-green); }
 
        

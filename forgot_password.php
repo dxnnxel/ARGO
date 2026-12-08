@@ -279,6 +279,8 @@ if (
         rel="stylesheet"
         href="login.css"
     >
+    <link rel="stylesheet"
+          href="register.css">
 
 </head>
 

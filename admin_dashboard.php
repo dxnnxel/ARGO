@@ -147,8 +147,8 @@ $csrf = h($_SESSION['csrf']);
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Admin Dashboard</title>
-    <link rel="stylesheet" href="argo.css"/>
-    <link rel="stylesheet" href="responsive.css">
+    <link rel="stylesheet" href="argo.css?v=2"/>
+    <link rel="stylesheet" href="responsive.css?v=3">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
     
 </head>
@@ -170,7 +170,7 @@ $csrf = h($_SESSION['csrf']);
                 <div class="initial"><?= h($initials) ?></div>
                 <span><?= h($adminName) ?></span>
             </div>
-            <small>System Administrator</small>
+            
         </div>
 
         <ul class="menu">
@@ -195,9 +195,7 @@ $csrf = h($_SESSION['csrf']);
                         <span class="topbar-role">Administrator</span>
                     </div>
                 </div>
-                <button type="button" class="bell" aria-label="Notifications">
-                    <i class="far fa-bell"></i><?php if ($requests): ?><span class="badge-dot"></span><?php endif; ?>
-                </button>
+                
             </div>
         </div>
 
@@ -226,13 +224,13 @@ $csrf = h($_SESSION['csrf']);
                         <p>Review the student dashboard, enrolled subjects, and detailed grade reports.</p>
                         <a href="student.php">Open Student Portal <i class="fas fa-arrow-right"></i></a>
                     </div>
-                    <div class="portal-card">
+                    <div class="portal-card featured">
                         <div class="portal-top"><div class="icon-box tone-blue"><i class="fas fa-file-alt"></i></div><small>FACULTY VIEW</small></div>
                         <h4>Instructor Portal</h4>
                         <p>Inspect class rosters, grading tables, submissions, and attendance tools.</p>
                         <a href="index.php">Open Instructor Portal <i class="fas fa-arrow-right"></i></a>
                     </div>
-                    <div class="portal-card">
+                    <div class="portal-card featured">
                         <div class="portal-top"><div class="icon-box tone-amber"><i class="fas fa-shield-alt"></i></div><small>COORDINATOR VIEW</small></div>
                         <h4>Coordinator Portal</h4>
                         <p>Check submission queues, grade review workflows, and approval actions.</p>
@@ -313,8 +311,7 @@ $csrf = h($_SESSION['csrf']);
                         <option value="">All roles</option>
                         <?php foreach ($roles as $r): ?><option value="<?= strtolower($r) ?>"><?= $r ?></option><?php endforeach; ?>
                     </select>
-                    <span class="um-count" id="umCount"><?= count($users) ?> accounts shown</span>
-                    <a href="add_account.php" class="btn-primary"><i class="fas fa-plus"></i> Add account</a>
+                    
                 </div>
 
                 <div class="um-scroll">
@@ -370,7 +367,7 @@ $csrf = h($_SESSION['csrf']);
     </main>
 
 </div>
-
+<script src="script.js?v=2"></script>
 <script>
 (function () {
     var search = document.getElementById('umSearch');
@@ -395,6 +392,8 @@ $csrf = h($_SESSION['csrf']);
     role.addEventListener('change', apply);
     <?php if ($flash !== ''): ?>alert(<?= json_encode($flash) ?>);<?php endif; ?>
 })();
+
 </script>
+
 </body>
 </html>

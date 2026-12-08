@@ -250,7 +250,7 @@ $js = [
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <link rel="stylesheet" href="argo.css?v=3">
-        <link rel="stylesheet" href="responsive.css?v=2">
+        <link rel="stylesheet" href="responsive.css?v=3">
         <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
         <style>
           tr.set-row td{background:#dcebe3 !important;color:#1b4d3a;font-size:13px;font-weight:700;padding:10px 14px !important;text-align:left}
@@ -276,8 +276,8 @@ $js = [
         </div>
       </div>
       <ul class="menu">
-        <li><a href="list.php"><i class="fas fa-file-alt fa-outline"></i><span>Student List</span></a></li>
-        <li><a href="groups.php?subject_id=<?= $subjectId ?>"><i class="fas fa-users"></i><span>Group Settings</span></a></li>
+        <li><a href="list.php"><i class="fas fa-file-alt"></i><span>Student List</span></a></li>
+        <li><a href="groups.php?subject_id=<?= $subjectId ?>" class="active"><i class="fas fa-users"></i><span>Group Settings</span></a></li>
         <li><a href="logout.php"><i class="fas fa-sign-out-alt"></i><span>Log out</span></a></li>
       </ul>
     </div>
@@ -288,7 +288,6 @@ $js = [
         <div class="header-left"><img src="images/cvsulogo.png" alt="logo" class="logo"></div>
         <div class="header-center">
            <p>Group Settings</p>
-           <p class="text-2">Group Members &amp; Group Activity Grades</p>
         </div>
         <div class="header-right">
           <div class="profile"><i class="far fa-user profile-icon"></i>
@@ -296,13 +295,7 @@ $js = [
               <h1><?= h($instrName) ?></h1>
               <p>INSTRUCTOR</p>
             </div>
-            <div class="bell-wrap">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path>
-                <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
-              </svg>
-              <span class="bell-dot"></span>
-            </div>
+           
           </div>
         </div>
       </div>
@@ -595,7 +588,7 @@ $js = [
         <div class="dlg-foot"><button type="button" class="btn" data-close>Cancel</button><button type="submit" class="btn btn-danger">Remove</button></div>
       </form>
     </dialog>
-
+<script src="script.js?v=2"></script>
 <script>
 (function () {
   var D = <?= json_encode($js, JSON_HEX_TAG | JSON_HEX_AMP) ?>;

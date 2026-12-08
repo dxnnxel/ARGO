@@ -11,14 +11,21 @@
   });
  
   // Update percentage when score changes
-  document.querySelectorAll('.gr-row').forEach(row => {
-    const select = row.querySelector('.gr-select');
-    const total = parseInt(row.querySelector('.gr-total').textContent, 10);
-    const percent = row.querySelector('.gr-percent');
-    select.addEventListener('change', () => {
-      percent.textContent = Math.round((parseInt(select.value, 10) / total) * 100) + '%';
-    });
+document.querySelectorAll('.gr-row').forEach(row => {
+  const select  = row.querySelector('.gr-select');
+  const totalEl = row.querySelector('.gr-total');
+  const percent = row.querySelector('.gr-percent');
+
+  // skip rows that don't have all three parts
+  if (!select || !totalEl || !percent) return;
+
+  const total = parseInt(totalEl.textContent, 10);
+  if (!total) return;               // avoids dividing by 0 / NaN
+
+  select.addEventListener('change', () => {
+    percent.textContent = Math.round((parseInt(select.value, 10) / total) * 100) + '%';
   });
+});
   
     //ring percentages
   // One listener handles typing in ANY row (no onclick/oninput needed in the HTML)
@@ -253,3 +260,31 @@ initStudentFilters();
         });
      });
     }
+
+document.addEventListener('DOMContentLoaded', function () {
+  var sidebar = document.querySelector('.sidebar');
+  if (!sidebar) return;
+
+  // create the hamburger button
+  var btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'nav-toggle';
+  btn.setAttribute('aria-label', 'Open menu');
+  btn.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>';
+
+  // place it at the start of the header
+  var host = document.querySelector('.header-wrapper') || document.querySelector('.topbar-left');
+  if (host) host.insertBefore(btn, host.firstChild);
+
+  // dark overlay
+  var back = document.createElement('div');
+  back.className = 'nav-backdrop';
+  document.body.appendChild(back);
+
+  function toggle(open) { document.body.classList.toggle('nav-open', open); }
+  btn.addEventListener('click', function () { toggle(!document.body.classList.contains('nav-open')); });
+  back.addEventListener('click', function () { toggle(false); });
+  sidebar.addEventListener('click', function (e) { if (e.target.closest('a')) toggle(false); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') toggle(false); });
+  window.addEventListener('resize', function () { if (window.innerWidth > 900) toggle(false); });
+});

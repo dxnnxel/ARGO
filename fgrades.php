@@ -136,7 +136,7 @@ function remark($g) {
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <link rel="stylesheet" href="argo.css?v=3">
-  <link rel="stylesheet" href="responsive.css">
+  <link rel="stylesheet" href="responsive.css?v=3">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
   <style>
     .gr-pending { color: #9aa6a0; }
@@ -168,8 +168,8 @@ function remark($g) {
       </div>
     </div>
     <ul class="menu">
-      <li><a href="student.php"><i class="fas fa-book-open fa-outline"></i><span> My Subject</span></a></li>
-      <li><a href="fgrades.php"><i class="fas fa-file-alt fa-outline"></i><span>Grades</span></a></li>
+      <li><a href="student.php"><i class="fas fa-book-open"></i><span> My Subject</span></a></li>
+      <li><a href="fgrades.php"  class="active"><i class="fas fa-file-alt"></i><span>Grades</span></a></li>
       <li><a href="logout.php"><i class="fas fa-sign-out-alt"></i><span>Log out</span></a></li>
     </ul>
   </div>
@@ -185,13 +185,7 @@ function remark($g) {
             <h1><?= htmlspecialchars($name) ?></h1>
             <p>STUDENT PROFILE</p>
           </div>
-          <div class="bell-wrap">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path>
-              <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
-            </svg>
-            <span class="bell-dot"></span>
-          </div>
+        
         </div>
       </div>
     </div>
@@ -252,11 +246,31 @@ function remark($g) {
               <span class="gr-gwa-note">Based on midterm grades. Updates to Final GWA once all final grades are recorded.</span>
             <?php endif; ?>
           </div>
-          <button class="gr-download-btn" onclick="window.print()">↓ Download</button>
+          <button class="gr-download-btn" onclick="downloadPDF()">↓ Download</button>
         </div>
       </div>
     </div>
   </div>
-  <script src="script.js"></script>
+   <script src="script.js?v=2"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <script>
+    function downloadPDF() {
+      const el  = document.querySelector('.card-Consultation');
+      const btn = el.querySelector('.gr-download-btn');
+      btn.style.display = 'none';              // hide the button in the PDF
+
+      html2pdf().set({
+        margin: 10,
+        filename: 'Final_Grades.pdf',
+        image: { type: 'jpeg', quality: 0.98 },
+        html2canvas: { scale: 2 },
+        jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' }
+      }).from(el).save().then(() => { btn.style.display = ''; });
+    }
+  </script>
+  <script src="script.js?v=2"></script>
+
+  
 </body>
+   
 </html>

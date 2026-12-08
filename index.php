@@ -113,8 +113,8 @@ function classLabel(array $c): string { return $c['code'] . (($c['section'] ?? '
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
     </head>
-    <link rel="stylesheet" href="argo.css?v=3"/>
-    <link rel="stylesheet" href="responsive.css?v=2">
+    <link rel="stylesheet" href="argo.css?v=4"/>
+    <link rel="stylesheet" href="responsive.css?v=3">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
     <body>
         <!--sidebar-->
@@ -138,10 +138,16 @@ function classLabel(array $c): string { return $c['code'] . (($c['section'] ?? '
        </div>
            <ul class="menu">
         <li>
-          <a href="index.php">
-           <i class="fas fa-book-open fa-outline"></i>
+          <a href="index.php"  class="active">
+           <i class="fas fa-book-open"></i>
             <span>My Classes</span>
             </a>
+       </li>
+       <li>
+        <button type="button" id="btnCreate" class="subsum-btn subsum-btn-approve"><i class="fas fa-plus"></i> CREATE CLASS</button>
+       </li>
+       <li>
+         <button type="button" id="btnRemove" class="subsum-btn subsum-btn-return"><i class="fas fa-trash"></i> REMOVE CLASS</button>
        </li>
        <li>
             <a href="logout.php">
@@ -167,13 +173,7 @@ function classLabel(array $c): string { return $c['code'] . (($c['section'] ?? '
                 <h1><?= h($instrName) ?></h1>
                 <p>INSTRUCTOR</p>
               </div>
-              <div class="bell-wrap">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path>
-                <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
-                 </svg>
-                <span class="bell-dot"></span>
-            </div>
+              
           </div>
          </div>
          </div>
@@ -228,15 +228,8 @@ function classLabel(array $c): string { return $c['code'] . (($c['section'] ?? '
               </div>
               </div>
           </div>
-         <div class="class-status">
-            <p class="cs-title">MY CLASSES</p>
-            <ul class="subsum-stats">
-              <li class="subsum-stat"><span class="subsum-stat-label">Total Classes:</span><span class="subsum-stat-value"><?= $total ?></span></li>
-            </ul>
-            <div class="subsum-actions">
-              <button type="button" id="btnCreate" class="subsum-btn subsum-btn-approve"><i class="fas fa-plus"></i> CREATE CLASS</button>
-              <button type="button" id="btnRemove" class="subsum-btn subsum-btn-return"><i class="fas fa-trash"></i> REMOVE CLASS</button>
-            </div>
+         
+            
          </div>
         </div>
 
@@ -298,7 +291,7 @@ function classLabel(array $c): string { return $c['code'] . (($c['section'] ?? '
       </form>
     </dialog>
 
-         <script src="script.js"></script>
+         <script src="script.js?v=2"></script>
          <script>
          (function () {
            var create = document.getElementById('createDialog'), rm = document.getElementById('removeDialog');

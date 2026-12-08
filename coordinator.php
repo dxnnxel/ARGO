@@ -81,7 +81,7 @@ $done = $counts['approved'] + $counts['returned'];
           <meta charset="UTF-8">
           <meta name="viewport" content="width=device-width, initial-scale=1.0">
           <link rel="stylesheet" href="argo.css?v=3">
-    <link rel="stylesheet" href="responsive.css?v=2">
+    <link rel="stylesheet" href="responsive.css?v=3">
           <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
          
          </head>
@@ -107,8 +107,8 @@ $done = $counts['approved'] + $counts['returned'];
        </div>
            <ul class="menu">
         <li>
-          <a href="coordinator.php">
-           <i class="fas fa-book-open fa-outline"></i> 
+          <a href="coordinator.php" class="active">
+           <i class="fas fa-book-open"></i> 
             <span>Submission Queue</span>
             </a>
        </li>
@@ -136,13 +136,8 @@ $done = $counts['approved'] + $counts['returned'];
                 <h1><?= h($name) ?></h1>
                 <p>COORDINATOR</p>
               </div>
-              <div class="bell-wrap">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path>
-                <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
-                 </svg>
-                <span class="bell-dot"></span>
-            </div>
+             
+            
           </div>
          </div>
          </div>
@@ -250,7 +245,7 @@ $done = $counts['approved'] + $counts['returned'];
     </div>
   </aside>
          </div>
-   <script src="script.js"></script>
+   <script src="script.js?v-=2"></script>
    <script>
    (function () {
      var rows = document.querySelectorAll('tr[data-href]'), chosen = null;

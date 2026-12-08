@@ -72,8 +72,8 @@ $colors = ['teal', 'olive', 'green'];
     <title>ARGO</title>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="stylesheet" href="argo.css?v=3">
-    <link rel="stylesheet" href="responsive.css">
+    <link rel="stylesheet" href="argo.css?v=5">
+    <link rel="stylesheet" href="responsive.css?V=2">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
    </head>
 
@@ -97,14 +97,14 @@ $colors = ['teal', 'olive', 'green'];
      </div>
      <ul class="menu">
         <li>
-            <a href="student.php">
-           <i class="fas fa-book-open fa-outline"></i>
+            <a href="student.php"  class="active">
+           <i class="fas fa-book-open" ></i>
             <span> My Subject</span>
             </a>
        </li>
         <li>
             <a href="fgrades.php">
-            <i class="fas fa-file-alt fa-outline"></i>
+            <i class="fas fa-file-alt "></i>
             <span>Grades</span>
             </a>
        </li>
@@ -132,13 +132,7 @@ $colors = ['teal', 'olive', 'green'];
                   <h1><?= htmlspecialchars($name) ?></h1>
                    <p>STUDENT PROFILE</p>
                 </div>
-                <div class="bell-wrap">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path>
-                <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
-                 </svg>
-                <span class="bell-dot"></span>
-            </div>
+                
             </div>
           </div>
          </div>
@@ -299,6 +293,7 @@ $colors = ['teal', 'olive', 'green'];
          </div>
   </div>
       </div>
-      <script src="script.js"></script>
+      <script src="script.js?v=2"></script>
+      
    </body>
 </html>

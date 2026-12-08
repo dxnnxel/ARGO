@@ -186,8 +186,8 @@ foreach ($scores as $byAct) { foreach ($byAct as $aid => $v) { $scoreCount[$aid]
         <title>ARGO</title>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <link rel="stylesheet" href="argo.css?v=2">
-        <link rel="stylesheet" href="responsive.css?v=2">
+        <link rel="stylesheet" href="argo.css?v=4">
+        <link rel="stylesheet" href="responsive.css?v=3">
         <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
     </head>
     <body>
@@ -211,9 +211,15 @@ foreach ($scores as $byAct) { foreach ($byAct as $aid => $v) { $scoreCount[$aid]
         </div>
       </div>
       <ul class="menu">
-        <li><a href="list.php?subject_id=<?= $subjectId ?>"><i class="fas fa-file-alt fa-outline"></i><span>Student List</span></a></li>
+        <li><a href="list.php?subject_id=<?= $subjectId ?>"  class="active"><i class="fas fa-file-alt"></i><span>Student List</span></a></li>
+        <li><a href="groups.php?subject_id=<?= $subjectId ?>" style="text-decoration: none;">
+            <button type="button" class="subsum-btn subsum-btn-approve"><i class="fas fa-users"></i>SET GROUP ACTIVITIES</button>
+          </a></li>
+        <li> <button type="button" id="btnAdd" class="subsum-btn subsum-btn-approve"><i class="fas fa-plus"></i> ADD ACTIVITIES</button></li>
+        <li><button type="button" id="btnRemove" class="subsum-btn subsum-btn-return"><i class="fas fa-trash"></i> REMOVE ACTIVITIES</button></li>
         <li><a href="groups.php?subject_id=<?= $subjectId ?>"><i class="fas fa-users"></i><span>Group Settings</span></a></li>
         <li><a href="logout.php"><i class="fas fa-sign-out-alt"></i><span>Log out</span></a></li>
+       
       </ul>
     </div>
 
@@ -223,20 +229,12 @@ foreach ($scores as $byAct) { foreach ($byAct as $aid => $v) { $scoreCount[$aid]
         <div class="header-left"><img src="images/cvsulogo.png" alt="logo" class="logo"></div>
         <div class="header-center">
            <p>Student Grade Portal</p>
-           <p class="text-2">Class Performance Overview &amp; Grading Breakdown</p>
         </div>
         <div class="header-right">
           <div class="profile"><i class="far fa-user profile-icon"></i>
             <div class="profile-text">
               <h1><?= h($instrName) ?></h1>
               <p>INSTRUCTOR</p>
-            </div>
-            <div class="bell-wrap">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path>
-                <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
-              </svg>
-              <span class="bell-dot"></span>
             </div>
           </div>
         </div>
@@ -314,11 +312,6 @@ foreach ($scores as $byAct) { foreach ($byAct as $aid => $v) { $scoreCount[$aid]
         </ul>
 
         <div class="subsum-actions">
-          <a href="groups.php?subject_id=<?= $subjectId ?>" style="text-decoration: none;">
-            <button type="button" class="subsum-btn subsum-btn-approve"><i class="fas fa-users"></i>SET GROUP ACTIVITIES</button>
-          </a>
-          <button type="button" id="btnAdd" class="subsum-btn subsum-btn-approve"><i class="fas fa-plus"></i> ADD ACTIVITIES</button>
-          <button type="button" id="btnRemove" class="subsum-btn subsum-btn-return"><i class="far fa-remove"></i> REMOVE ACTIVITIES</button>
           <?php $subStatus = run($conn, 'SELECT status FROM submissions WHERE subject_id = ? ORDER BY id DESC LIMIT 1', 'i', [$subjectId])[0]['status'] ?? ''; ?>
           <form method="post" action="list.php?subject_id=<?= $subjectId ?>" onsubmit="return confirm('Submit this class to the coordinator for approval?')">
             <input type="hidden" name="csrf" value="<?= h($_SESSION['csrf']) ?>">
@@ -432,7 +425,7 @@ foreach ($scores as $byAct) { foreach ($byAct as $aid => $v) { $scoreCount[$aid]
         </div>
       </form>
     </dialog>
-
+<script src="script.js?v=2"></script>
 <script>
 (function () {
   var add = document.getElementById('addDialog'), rm = document.getElementById('removeDialog');

@@ -209,7 +209,7 @@ $disReturn  = $open ? '' : 'disabled title="This submission is already decided"'
       <meta name="viewport" content="width=device-width, initial-scale=1.0">
       <link rel="stylesheet" href="argo.css?v=3">
       <link rel="stylesheet" href="modal.css">
-      <link rel="stylesheet" href="responsive.css">
+      <link rel="stylesheet" href="responsive.css?v=3">
       <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
       
     </head>
@@ -225,7 +225,7 @@ $disReturn  = $open ? '' : 'disabled title="This submission is already decided"'
       </div>
       <div class="student_card"><div class="student_info"><div class="initial"><?= h($initials) ?></div><span><?= h($name) ?></span></div></div>
       <ul class="menu">
-        <li><a href="coordinator.php"><i class="fas fa-book-open fa-outline"></i><span> Submission Queue</span></a></li>
+        <li><a href="coordinator.php"  class="active"><i class="fas fa-book-open"></i><span> Submission Queue</span></a></li>
         <li><a href="logout.php"><i class="fas fa-sign-out-alt"></i><span>Log out</span></a></li>
       </ul>
     </div>
@@ -234,16 +234,11 @@ $disReturn  = $open ? '' : 'disabled title="This submission is already decided"'
     <div class="main-content">
       <div class="header-wrapper">
         <div class="header-left"><img src="images/cvsulogo.png" alt="logo" class="logo"></div>
-        <div class="header-center"><p> CvSU E-Grade </p></div>
+        <div class="header-center"><p> Grade Approval</p></div>
         <div class="header-right">
           <div class="profile"><i class="far fa-user profile-icon"></i>
             <div class="profile-text"><h1><?= h($name) ?></h1><p>COORDINATOR</p></div>
-            <div class="bell-wrap">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
-              </svg>
-              <span class="bell-dot"></span>
-            </div>
+            
           </div>
         </div>
       </div>
@@ -374,7 +369,7 @@ $disReturn  = $open ? '' : 'disabled title="This submission is already decided"'
       <input type="hidden" name="decision" id="fDecision">
       <input type="hidden" name="remarks" id="fRemarks">
     </form>
-
+<script src="script.js?v=2"></script>
 <script>
 (function () {
   var DATA = <?= json_encode($js, JSON_HEX_TAG | JSON_HEX_AMP) ?>, OPEN = <?= $open ? 'true' : 'false' ?>, SUB = <?= json_encode($sub['status']) ?>;
