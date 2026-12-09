@@ -421,6 +421,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         rel="stylesheet"
         href="register.css"
     >
+    <link rel="stylesheet" href="login.css">
 
 </head>
 
@@ -437,14 +438,16 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 class="brand"
             >
 
-                <div class="brand-mark">
-                    C
+                 <div class="brand-mark">
+                      <div class="sidebar-logo">
+                        <img src="images/cvsulogo.png" alt="CvSU logo" class="logo">
+                      </div>
                 </div>
 
                 <div class="brand-text">
 
                     <span class="brand-name">
-                        CVSWHO
+                        A.R.G.O
                     </span>
 
                     <span class="brand-subtitle">
@@ -471,7 +474,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 </h1>
 
                 <p>
-                    Create your CVSWHO account using your official CvSU student email.
+                    Create your ARGO account using your official CvSU student email.
                 </p>
 
             </div>

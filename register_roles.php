@@ -221,6 +221,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
    <link rel="stylesheet" href="register.css?v=2">
+    <link rel="stylesheet" href="login.css?v=2">
 </head>
 <body>
 <div class="page-wrapper">
@@ -228,7 +229,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
         <div class="auth-brand">
             <a href="index.php" class="brand">
-                <div class="brand-mark">AR</div>
+                <div class="brand-mark">
+                    <img src="images/cvsulogo.png" alt="CvSU logo" class="logo">
+                </div>
                 <div class="brand-text">
                     <span class="brand-name">A.R.G.O</span>
                     <span class="brand-subtitle">Student Profile Management</span>

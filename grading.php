@@ -159,10 +159,17 @@ function weighted(array $parts): ?float {     // [[value, weight], ...]  null va
 }
 function numOrNull($v): ?float { return ($v === null || $v === '') ? null : (float) $v; }
 
-function lecScore(array $cols, array $sc, $att, $part, bool $needExams): ?float {
+function hasCols(array $cols, callable $match): bool {     // did the instructor add at least one such activity?
+    foreach ($cols as $c) if ($match($c)) return true;
+    return false;
+}
+
+/* Only what the instructor added is computed: a missing exam / quiz / lab bucket is simply left out and the
+   remaining weights are re-balanced by weighted(). $final = true is the whole-semester grade. */
+function lecScore(array $cols, array $sc, $att, $part, bool $final = false): ?float {
+    if ($final && !hasCols($cols, fn($c) => $c['comp'] === 'lec')) return null;   // no lecture items added -> no lecture part
     $mid = bucketAvg($cols, $sc, fn($c) => $c['category'] === 'midterm_exam');
     $fin = bucketAvg($cols, $sc, fn($c) => $c['category'] === 'final_exam');
-    if ($needExams && ($mid === null || $fin === null)) return null;
     return weighted([
         [$mid, LEC_W['midterm_exam']],
         [$fin, LEC_W['final_exam']],
@@ -172,9 +179,9 @@ function lecScore(array $cols, array $sc, $att, $part, bool $needExams): ?float 
         [numOrNull($att),  LEC_W['attendance']],
     ]);
 }
-function labScore(array $cols, array $sc, $att, $part, bool $needExams): ?float {
+function labScore(array $cols, array $sc, $att, $part, bool $final = false): ?float {
+    if ($final && !hasCols($cols, fn($c) => $c['comp'] === 'lab')) return null;   // no lab items added -> no lab part
     $prac = bucketAvg($cols, $sc, fn($c) => $c['category'] === 'practical_exam');
-    if ($needExams && $prac === null) return null;
     $ap = array_filter([numOrNull($att), numOrNull($part)], fn($x) => $x !== null);
     return weighted([
         [bucketAvg($cols, $sc, fn($c) => in_array($c['category'], ['activity', 'group'], true) && $c['comp'] === 'lab'), LAB_W['activity']],
@@ -183,17 +190,24 @@ function labScore(array $cols, array $sc, $att, $part, bool $needExams): ?float 
     ]);
 }
 /* percentage for the given columns.
-   $final = true  -> the whole-semester grade: every exam that the subject needs must have a score,
-                     otherwise null (not complete yet).
+   $final = true  -> the whole-semester grade. It is complete once EVERY activity / quiz / exam the instructor
+                     added has a score for the student. Anything never added (or deleted) is not required and
+                     is left out of the computation. Nothing added yet -> null.
    $final = false -> a partial / initial grade from whatever is recorded (used for the midterm column). */
 function gradePercent(int $case, array $cols, array $sc, $att, $part, bool $final): ?float {
     [$lecP, $labP] = CASES[$case];
+    if ($final) {
+        if (!$cols) return null;
+        foreach ($cols as $c) if (!isset($sc[$c['id']])) return null;   // an added item still has no score
+    }
     $lec = $lecP ? lecScore($cols, $sc, $att, $part, $final) : null;
     $lab = $labP ? labScore($cols, $sc, $att, $part, $final) : null;
-    if ($final) {
-        if (($lecP && $lec === null) || ($labP && $lab === null)) return null;
-    }
     return weighted([[$lec, $lecP], [$lab, $labP]]);
+}
+/* true when the instructor added at least one activity/exam and this student has no score on one of them yet */
+function isIncomplete(array $cols, array $sc): bool {
+    foreach ($cols as $c) if (!isset($sc[$c['id']])) return true;
+    return false;
 }
 function gradeEq(?float $pct): ?float {
     if ($pct === null) return null;

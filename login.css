@@ -42,7 +42,13 @@ body {
 
     font-family: var(--font-body);
     color: var(--text);
-    background: var(--white);
+    background:
+        linear-gradient(
+            135deg,
+            #f8fbf9 0%,
+            #edf7f2 50%,
+            #dceee6 100%
+        );
 
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
@@ -68,6 +74,7 @@ svg {
     height: 40px;
     border-radius: 10px;
     object-fit: contain;
+    background: var(--green-700);
 }
 .brand{
     display: flex;

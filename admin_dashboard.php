@@ -158,7 +158,7 @@ $csrf = h($_SESSION['csrf']);
     <!-- sidebar -->
     <div class="sidebar">
         <div class="brand">
-            <div class="sidebar-logo"><img class="logo" src="images/cvsulogo.png" alt="CvSU logo"></div>
+            <div class="sidebar-logo"><div class="initial"><img class="logo" src="images/cvsulogo.png" alt="CvSU logo"></div></div>
             <div class="sys-title-card">
                 <div class="sys-title">A.R.G.O</div>
                 <div class="sys-description">Academic Record Grades Organizer</div>

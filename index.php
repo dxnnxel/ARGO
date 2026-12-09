@@ -2,6 +2,7 @@
 session_start();
 require_once 'db.php';          // your existing mysqli connection ($conn)
 require_once 'grading.php';     // shared grading rules + database upgrade (adds subjects.grading_case)
+require_once 'activity_log.php'; // recent-activity log (creates the activity_log table if missing)
 
 if (!isset($_SESSION["user_id"]) || !in_array($_SESSION["user_role"] ?? "", ["instructor", "administrator"], true)) {
     header("Location: login.php");
@@ -65,10 +66,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $year  = trim($_POST['school_year'] ?? '');
         if ($code === '' || $title === '') { $msg = 'Enter the subject code and the subject title.'; }
         else {
+            $newId = newClassId($conn);
             run($conn, 'INSERT INTO subjects (id, code, title, units, schedule, semester, school_year, section, join_code, instructor_id, grading_case)
                         VALUES (?,?,?,?,?,?,?,?,?,?,?)', 'ississsssii',
-                [newClassId($conn), mb_substr($code, 0, 20), mb_substr($title, 0, 120), $units, mb_substr($sched, 0, 40),
+                [$newId, mb_substr($code, 0, 20), mb_substr($title, 0, 120), $units, mb_substr($sched, 0, 40),
                  $sem, mb_substr($year, 0, 12), mb_substr($sect, 0, 30), newJoinCode($conn), $userId, $gcase]);
+            log_activity($conn, $newId, 'Class created', $userId);
         }
 
     } elseif ($action === 'remove_class') {
@@ -84,6 +87,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             run($conn, 'DELETE FROM group_members WHERE subject_id = ?', 'i', [$sid]);
             run($conn, 'DELETE FROM class_groups WHERE subject_id = ?', 'i', [$sid]);
             run($conn, 'DELETE FROM enrollments WHERE subject_id = ?', 'i', [$sid]);
+            run($conn, 'DELETE FROM activity_log WHERE subject_id = ?', 'i', [$sid]);
             run($conn, 'DELETE FROM subjects WHERE id = ?', 'i', [$sid]);
             $conn->commit();
         }
@@ -102,6 +106,50 @@ $sql = 'SELECT s.id, s.code, s.title, s.section, s.join_code,
 $classes = $isAdmin ? run($conn, $sql) : run($conn, $sql, 'i', [$userId]);
 $total = count($classes);
 function classLabel(array $c): string { return $c['code'] . (($c['section'] ?? '') !== '' ? '_' . $c['section'] : ''); }
+
+/* ---------- dashboard side cards: grading progress + recent activity ---------- */
+function timeAgo(string $ts): string {
+    $d = time() - strtotime($ts);
+    if ($d < 60)     return 'Just now';
+    if ($d < 3600)   return floor($d / 60) . 'm ago';
+    if ($d < 86400)  return floor($d / 3600) . 'h ago';
+    if ($d < 604800) return floor($d / 86400) . 'd ago';
+    return date('M j', strtotime($ts));
+}
+
+$progress = [];   // class id => term => [expected, graded, incomplete activities]
+$feed     = [];
+$ids      = array_map('intval', array_column($classes, 'id'));
+if ($ids) {
+    $in = implode(',', $ids);   // integers only, safe to inline
+
+    // one row per activity: how many students should have a score vs how many do
+    $rows = run($conn, "SELECT a.id AS activity_id, a.subject_id, a.term,
+                               COUNT(e.user_id) AS expected,
+                               SUM(CASE WHEN (CASE WHEN a.is_group = 1 THEN gs.score ELSE s.score END) IS NOT NULL THEN 1 ELSE 0 END) AS graded
+                          FROM activities a
+                          JOIN enrollments e ON e.subject_id = a.subject_id
+                     LEFT JOIN activity_scores s ON s.activity_id = a.id AND s.user_id = e.user_id
+                     LEFT JOIN group_members gm ON gm.subject_id = a.subject_id AND gm.user_id = e.user_id
+                     LEFT JOIN group_scores gs ON gs.activity_id = a.id AND gs.group_id = gm.group_id
+                         WHERE a.subject_id IN ($in)
+                         GROUP BY a.id, a.subject_id, a.term");
+    foreach ($rows as $r) {
+        if (!in_array($r['term'], ['midterm', 'finals'], true)) continue;
+        $sid = (int) $r['subject_id'];
+        $t   = $r['term'];
+        $cur = $progress[$sid][$t] ?? ['expected' => 0, 'graded' => 0, 'incomplete' => 0];
+        $cur['expected']   += (int) $r['expected'];
+        $cur['graded']     += (int) $r['graded'];
+        $cur['incomplete'] += ((int) $r['graded'] < (int) $r['expected']) ? 1 : 0;
+        $progress[$sid][$t] = $cur;
+    }
+
+    $feed = run($conn, "SELECT l.message, l.created_at, s.code, s.section
+                          FROM activity_log l JOIN subjects s ON s.id = l.subject_id
+                         WHERE l.subject_id IN ($in)
+                         ORDER BY l.created_at DESC, l.id DESC LIMIT 6");
+}
 ?>
 <!DOCTYPE html>
 <html>
@@ -116,6 +164,7 @@ function classLabel(array $c): string { return $c['code'] . (($c['section'] ?? '
     <link rel="stylesheet" href="argo.css?v=4"/>
     <link rel="stylesheet" href="responsive.css?v=3">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
+   
     <body>
         <!--sidebar-->
         <div class="sidebar">
@@ -144,7 +193,7 @@ function classLabel(array $c): string { return $c['code'] . (($c['section'] ?? '
             </a>
        </li>
        <li>
-        <button type="button" id="btnCreate" class="subsum-btn subsum-btn-approve"><i class="fas fa-plus"></i> CREATE CLASS</button>
+        <button type="button" id="btnCreate" class="subsum-btn subsum-btn-add"><i class="fas fa-plus"></i> CREATE CLASS</button>
        </li>
        <li>
          <button type="button" id="btnRemove" class="subsum-btn subsum-btn-return"><i class="fas fa-trash"></i> REMOVE CLASS</button>
@@ -183,7 +232,7 @@ function classLabel(array $c): string { return $c['code'] . (($c['section'] ?? '
                <p><?= date('l, F j') ?></p>
             </div>
             <div class="dahsboard-card">
-               <h1 class="ins">Instructor Dashboard,</h1>
+               
                <div class="dahsboard">
                   <span class="your-classes">Your Classes</span>
                   <div class="message">
@@ -228,9 +277,53 @@ function classLabel(array $c): string { return $c['code'] . (($c['section'] ?? '
               </div>
               </div>
           </div>
-         
-            
-         </div>
+
+          <!--side cards-->
+          <aside class="side-col">
+            <section class="side-card">
+              <h2 class="side-title">Grading progress</h2>
+              <?php if (!$classes): ?>
+                <p class="side-empty">Create a class to start tracking grading.</p>
+              <?php else: foreach ($classes as $c):
+                  $pr = $progress[(int) $c['id']] ?? [];
+                  $missing = 0; $anyData = false;
+              ?>
+                <div class="gp-class">
+                  <div class="gp-name"><?= h(classLabel($c)) ?></div>
+                  <?php if ((int) $c['students'] === 0): ?>
+                    <div class="gp-note muted">No students enrolled yet</div>
+                  <?php else: ?>
+                    <?php foreach (['midterm' => 'Midterm', 'finals' => 'Finals'] as $k => $label):
+                        $t = $pr[$k] ?? null;
+                        $pct = ($t && $t['expected'] > 0) ? (int) round($t['graded'] / $t['expected'] * 100) : 0;
+                        if ($t) { $missing += $t['incomplete']; $anyData = true; }
+                    ?>
+                      <div class="gp-row"><span><?= $label ?></span><span><?= $t ? $pct . '%' : 'No activities yet' ?></span></div>
+                      <div class="gp-bar"><i style="width:<?= $pct ?>%"></i></div>
+                    <?php endforeach; ?>
+                    <?php if ($missing > 0): ?>
+                      <div class="gp-note warn"><?= $missing ?> activit<?= $missing === 1 ? 'y has' : 'ies have' ?> missing scores</div>
+                    <?php elseif ($anyData): ?>
+                      <div class="gp-note">All scores recorded</div>
+                    <?php endif; ?>
+                  <?php endif; ?>
+                </div>
+              <?php endforeach; endif; ?>
+            </section>
+
+            <section class="side-card">
+              <h2 class="side-title">Recent activity</h2>
+              <?php if (!$feed): ?>
+                <p class="side-empty">No activity yet. Updates appear here as you manage your classes.</p>
+              <?php else: foreach ($feed as $f): ?>
+                <div class="ra-item">
+                  <div class="ra-msg"><?= h($f['message']) ?>
+                    <span class="ra-class"><?= h(classLabel($f)) ?></span></div>
+                  <span class="ra-time"><?= h(timeAgo($f['created_at'])) ?></span>
+                </div>
+              <?php endforeach; endif; ?>
+            </section>
+          </aside>
         </div>
 
     <!-- create class -->

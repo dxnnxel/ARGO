@@ -217,7 +217,7 @@ $disReturn  = $open ? '' : 'disabled title="This submission is already decided"'
     <!--sidebar-->
     <div class="sidebar">
       <div class="brand">
-        <div class="sidebar-logo"><img calss="logo" src="images/cvsulogo.png" alt="logo" class="logo"></div>
+        <div class="sidebar-logo"><div class="initial"><img class="logo" src="images/cvsulogo.png" alt="CvSU logo"></div></div>
         <div class="sys-title-card">
           <div class="sys-title"> A.R.G.O </div>
           <div class="sys-description">Academic Record Grades Organizer</div>
@@ -423,8 +423,19 @@ $disReturn  = $open ? '' : 'disabled title="This submission is already decided"'
     drawTerm(); $('gmOverlay').classList.add('gm-show'); $('gmOverlay').style.display = 'flex';
   }
   function closeModal() { $('gmOverlay').classList.remove('gm-show'); $('gmOverlay').style.display = 'none'; }
-  document.querySelectorAll('.btn-review').forEach(function (b) { b.addEventListener('click', function () { openModal(b.dataset.uid); }); });
-  document.querySelectorAll('.gm-tab').forEach(function (t) { t.addEventListener('click', function () { term = t.dataset.term; drawTerm(); }); });
+  /* Capture-phase handlers: they run before any other script's click handlers on these buttons and stop them,
+     so no leftover static/demo code (for example in script.js) can paint sample rows over the real database data. */
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('.btn-review');
+    if (b) {
+      e.stopImmediatePropagation();
+      openModal(b.dataset.uid);
+      setTimeout(drawTerm, 0);          // draw once more after the click, in case something else touched the table
+      return;
+    }
+    var t = e.target.closest('.gm-tab');
+    if (t) { e.stopImmediatePropagation(); term = t.dataset.term; drawTerm(); }
+  }, true);
   $('gmClose').addEventListener('click', closeModal);
   $('gmOverlay').addEventListener('click', function (e) { if (e.target === $('gmOverlay')) closeModal(); });
   $('gmApprove').addEventListener('click', function () { send('review_student', { user: current, decision: 'reviewed' }); });

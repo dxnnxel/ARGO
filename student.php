@@ -79,8 +79,8 @@ $colors = ['teal', 'olive', 'green'];
 
    <body>
     <!--sidebar-->
-    <div class="sidebar">
-      <div class="brand">
+      <div class="sidebar">
+         <div class="brand">
         <div class="sidebar-logo">
          <img src="images/cvsulogo.png" alt="logo" class="logo">
         </div>
@@ -105,7 +105,7 @@ $colors = ['teal', 'olive', 'green'];
         <li>
             <a href="fgrades.php">
             <i class="fas fa-file-alt "></i>
-            <span>Grades</span>
+            <span>Final Grades</span>
             </a>
        </li>
        <li>

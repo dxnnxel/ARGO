@@ -278,6 +278,12 @@ $js = [
       <ul class="menu">
         <li><a href="list.php"><i class="fas fa-file-alt"></i><span>Student List</span></a></li>
         <li><a href="groups.php?subject_id=<?= $subjectId ?>" class="active"><i class="fas fa-users"></i><span>Group Settings</span></a></li>
+        <li><button type="button" id="btnCreate" class="subsum-btn subsum-btn-add"><i class="fas fa-plus"></i> CREATE GROUP</button></li>
+        <li><button type="button" id="btnMembers" class="subsum-btn subsum-btn-add"><i class="fas fa-user-plus"></i> ASSIGN MEMBERS</button></li>
+        <li><button type="button" id="btnNewSet" class="subsum-btn subsum-btn-add"><i class="fas fa-layer-group"></i> NEW GROUP SET</button></li>
+        <li><button type="button" id="btnGrade" class="subsum-btn subsum-btn-add"><i class="fas fa-pen"></i> GRADE GROUP</button></li>
+        <li><button type="button" id="btnRemove" class="subsum-btn subsum-btn-return"><i class="fas fa-trash"></i> REMOVE GROUP</button></li>
+        <li><button type="button" id="btnRemoveSet" class="subsum-btn subsum-btn-return"><i class="fas fa-trash"></i> REMOVE GROUP SET</button></li>
         <li><a href="logout.php"><i class="fas fa-sign-out-alt"></i><span>Log out</span></a></li>
       </ul>
     </div>
@@ -373,13 +379,9 @@ $js = [
         </ul>
 
         <div class="subsum-actions">
-          <button type="button" id="btnCreate" class="subsum-btn subsum-btn-approve"><i class="fas fa-plus"></i> CREATE GROUP</button>
-          <button type="button" id="btnMembers" class="subsum-btn subsum-btn-approve"><i class="fas fa-user-plus"></i> ASSIGN MEMBERS</button>
-          <button type="button" id="btnNewSet" class="subsum-btn subsum-btn-approve"><i class="fas fa-layer-group"></i> NEW GROUP SET</button>
+        
           <button type="button" id="btnAddAct" class="subsum-btn subsum-btn-approve"><i class="fas fa-plus-square"></i> ADD GROUP ACTIVITIES</button>
-          <button type="button" id="btnGrade" class="subsum-btn subsum-btn-approve"><i class="fas fa-pen"></i> GRADE GROUP</button>
-          <button type="button" id="btnRemove" class="subsum-btn subsum-btn-return"><i class="fas fa-trash"></i> REMOVE GROUP</button>
-          <button type="button" id="btnRemoveSet" class="subsum-btn subsum-btn-return"><i class="fas fa-trash"></i> REMOVE GROUP SET</button>
+        
           <button type="button" id="btnRemoveAct" class="subsum-btn subsum-btn-return"><i class="fas fa-trash"></i> REMOVE GROUP ACTIVITIES</button>
           <a href="index.php" style="text-decoration: none;">
             <button type="button" class="subsum-btn subsum-btn-back">&larr; Back to Classes</button>

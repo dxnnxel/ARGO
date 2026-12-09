@@ -302,14 +302,16 @@ if (
                 class="brand"
             >
 
-                <div class="brand-mark">
-                    C
+                 <div class="brand-mark">
+                      <div class="sidebar-logo">
+                        <img src="images/cvsulogo.png" alt="CvSU logo" class="logo">
+                      </div>
                 </div>
 
                 <div class="brand-text">
 
                     <span class="brand-name">
-                        CVSWHO
+                        A.R.G.O
                     </span>
 
                     <span class="brand-subtitle">
@@ -339,7 +341,7 @@ if (
                 </h1>
 
                 <p>
-                    Enter the email address connected to your CVSWHO account.
+                    Enter the email address connected to your A.R.G.O account.
                     We will verify your account before allowing you to create
                     a new password.
                 </p>

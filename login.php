@@ -392,9 +392,9 @@ if (
     <header class="topbar">
         <div class="topbar-inner">
             <a href="login.php" class="brand">
-              <img calss="logo" src="images/cvsulogo.png" alt="logo" class="logo"> 
+              <img src="images/cvsulogo.png" alt="CvSU logo" class="logo">
                 <span class="brand-text">
-                    <span class="brand-name">CvSU E-Grade</span>
+                    <span class="brand-name">A.R.G.O</span>
                     <span class="brand-sub">Carmona Campus</span>
                 </span>
             </a>

@@ -169,7 +169,7 @@ function remark($g) {
     </div>
     <ul class="menu">
       <li><a href="student.php"><i class="fas fa-book-open"></i><span> My Subject</span></a></li>
-      <li><a href="fgrades.php"  class="active"><i class="fas fa-file-alt"></i><span>Grades</span></a></li>
+      <li><a href="fgrades.php"  class="active"><i class="fas fa-file-alt"></i><span>Final Grades</span></a></li>
       <li><a href="logout.php"><i class="fas fa-sign-out-alt"></i><span>Log out</span></a></li>
     </ul>
   </div>

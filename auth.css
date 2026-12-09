@@ -88,6 +88,12 @@ body {
     margin-top: 2px;
 }
 
+.brand-mark .logo {
+    width: 40px;
+    height: 40px;
+    object-fit: contain;
+}
+
 .verification-content {
     padding: 42px 40px 40px;
     text-align: center;

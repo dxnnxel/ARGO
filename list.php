@@ -160,13 +160,16 @@ foreach ($students as $s) {
     $sc = $scores[(int) $s['user_id']] ?? [];
     $midG = gradePercent($case, $mid, $sc, $s['attendance'], $s['participation'], false);   // initial grade: midterm items only
     $overall = gradePercent($case, $all, $sc, $s['attendance'], $s['participation'], true);  // whole semester; null until the exams are in
+    $incomplete = isIncomplete($all, $sc);          // an added activity has no score yet -> INC, final grade 5.00
+    $finalEq    = $incomplete ? 5.00 : gradeEq($overall);
     $remark = 'Pending';
-    if ($overall !== null) $remark = $overall >= PASSING ? 'Passed' : 'Failed';
+    if ($incomplete) $remark = 'INC';
+    elseif ($overall !== null) $remark = $overall >= PASSING ? 'Passed' : 'Failed';
     if ($remark === 'Passed') $passed++;
     if ($remark === 'Failed') $failed++;
     $name = trim(($s['last_name'] ?? '') . ', ' . ($s['first_name'] ?? ''), ', ');
     $rows[] = ['s' => $s, 'name' => $name !== '' ? $name : $s['email'], 'sc' => $sc,
-               'mid' => $midG, 'overall' => $overall, 'remark' => $remark];
+               'mid' => $midG, 'overall' => $overall, 'final_eq' => $finalEq, 'remark' => $remark];
 }
 $total = count($students);
 $pct = $total ? round($passed / $total * 100) : 0;
@@ -213,15 +216,15 @@ foreach ($scores as $byAct) { foreach ($byAct as $aid => $v) { $scoreCount[$aid]
       <ul class="menu">
         <li><a href="list.php?subject_id=<?= $subjectId ?>"  class="active"><i class="fas fa-file-alt"></i><span>Student List</span></a></li>
         <li><a href="groups.php?subject_id=<?= $subjectId ?>" style="text-decoration: none;">
-            <button type="button" class="subsum-btn subsum-btn-approve"><i class="fas fa-users"></i>SET GROUP ACTIVITIES</button>
+            <button type="button" class="subsum-btn subsum-btn-add"><i class="fas fa-users"></i>SET GROUP ACTIVITIES</button>
           </a></li>
-        <li> <button type="button" id="btnAdd" class="subsum-btn subsum-btn-approve"><i class="fas fa-plus"></i> ADD ACTIVITIES</button></li>
+        <li> <button type="button" id="btnAdd" class="subsum-btn subsum-btn-add"><i class="fas fa-plus"></i> ADD ACTIVITIES</button></li>
         <li><button type="button" id="btnRemove" class="subsum-btn subsum-btn-return"><i class="fas fa-trash"></i> REMOVE ACTIVITIES</button></li>
         <li><a href="groups.php?subject_id=<?= $subjectId ?>"><i class="fas fa-users"></i><span>Group Settings</span></a></li>
         <li><a href="logout.php"><i class="fas fa-sign-out-alt"></i><span>Log out</span></a></li>
        
       </ul>
-    </div>
+      </div>
 
     <div class="main-content">
       <!--header-->
@@ -290,7 +293,7 @@ foreach ($scores as $byAct) { foreach ($byAct as $aid => $v) { $scoreCount[$aid]
               <?php scoreCells($mid, $r['sc'], $uid); ?>
               <td><?= fmtEq($r['mid']) ?></td>
               <?php scoreCells($fin, $r['sc'], $uid); ?>
-              <td><?= fmtEq($r['overall']) ?></td>
+              <td><?= $r['final_eq'] === null ? '' : number_format($r['final_eq'], 2) ?></td>
               <td class="remark-<?= strtolower($r['remark']) ?>"><?= $r['remark'] ?></td>
             </tr>
           <?php endforeach; ?>

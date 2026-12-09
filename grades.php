@@ -94,7 +94,7 @@ function cardNote(array $t): string {
             <!--profile-->
             <div class="brand">
                 <div class="sidebar-logo">
-                <img calss="logo" src="images/cvsulogo.png" alt="logo" class="logo"> 
+                <img src="images/cvsulogo.png" alt="CvSU logo" class="logo">
                 </div> 
                 <div class="sys-title-card">
                 <div class="sys-title"> A.R.G.O </div>

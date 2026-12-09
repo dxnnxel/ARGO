@@ -84,6 +84,11 @@ $done = $counts['approved'] + $counts['returned'];
     <link rel="stylesheet" href="responsive.css?v=3">
           <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
          
+          <style>
+            /* banner in row 2, the submissions table takes the full width in row 3 (no right panel) */
+            .main-content:has(> .ins-dashboard-container):has(> .sg-page) { grid-template-columns: minmax(0, 1fr); }
+            .main-content:has(> .ins-dashboard-container):has(> .sg-page) > .sg-page { grid-column: 1; grid-row: 3; align-self: start; }
+          </style>
          </head>
          <body>
         <!--sidebar-->
@@ -91,7 +96,7 @@ $done = $counts['approved'] + $counts['returned'];
         <!--profile-->
         <div class="brand">
         <div class="sidebar-logo">
-         <img calss="logo" src="images/cvsulogo.png" alt="logo" class="logo"> 
+         <div class="sidebar-logo"><div class="initial"><img class="logo" src="images/cvsulogo.png" alt="CvSU logo"></div></div>
         </div> 
          <div class="sys-title-card">
             <div class="sys-title"> A.R.G.O </div>
@@ -118,7 +123,6 @@ $done = $counts['approved'] + $counts['returned'];
                     <span>Log out</span>
                 </a>
        </li>
-     
     </ul>
   </div>
         <div class="main-content">
@@ -136,11 +140,36 @@ $done = $counts['approved'] + $counts['returned'];
                 <h1><?= h($name) ?></h1>
                 <p>COORDINATOR</p>
               </div>
-             
-            
-          </div>
+          </div>        
          </div>
          </div>
+         
+         <!--dashboard banner (same design as the instructor dashboard)-->
+         <div class="ins-dashboard-container">
+            <div class="date">
+               <p><?= date('l, F j') ?></p>
+            </div>
+            <div class="dahsboard-card">
+               <div class="dahsboard">
+                  <span class="your-classes">Submission Queue</span>
+                  <div class="message">
+                  <span class="motiv">Set High Goals, Get High Grades</span>
+                  <span class="motiv">Aim High, Achieve Higher</span>
+                  </div>
+               </div>
+            </div>
+            <div class="stats">
+               <div class="R">
+                  <span class="stats-num"><?= $counts['pending'] ?></span>
+                  <span class="stats-label">Pending approval</span>
+               </div>
+               <div class="C">
+                  <span class="stats-num"><?= $done ?></span>
+                  <span class="stats-label">Approval done</span>
+               </div>
+            </div>
+         </div>
+
           <main class="sg-page">
     <h1 class="sg-page-title">SUBMITTED GRADES</h1>
 
@@ -216,34 +245,7 @@ $done = $counts['approved'] + $counts['returned'];
     </div>
   </main>
 
- <aside class="subsum-panel">
 
-    <!-- Title -->
-    <div class="subsum-header">
-      <i class="far fa-file-lines subsum-header-icon"></i>
-      <h2 class="subsum-title">APPROVAL QUEUE STATISTICS</h2>
-    </div>
-
-    <!-- Stats -->
-    <ul class="subsum-stats">
-      <li class="subsum-stat">
-        <span class="subsum-stat-label">Total Pending approval:</span>
-        <span class="subsum-stat-value" id="sumTotal"><?= $counts['pending'] ?></span>
-      </li>
-      <li class="subsum-stat">
-        <span class="subsum-stat-label">Total Approval Done:</span>
-        <span class="subsum-stat-value" id="sumPassed"><?= $done ?></span>
-      </li>
-    </ul>
-
-    <!-- Info box -->
-    <div class="subsum-note">
-      <h3 class="subsum-note-title">Approved Records</h3>
-      <p class="subsum-note-text">
-       Approved Records will be seen in the student account portal for transparency of their grades and performances.
-      </p>
-    </div>
-  </aside>
          </div>
    <script src="script.js?v-=2"></script>
    <script>

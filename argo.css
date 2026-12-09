@@ -14,7 +14,7 @@ img, svg { max-width: 100%; }
     box-sizing: border-box;
 }
 body{
-    background: #c5d3ca;;
+    background: #c5d3ca;
     margin: 0;
     padding: 0px;
     display: flex;
@@ -160,8 +160,8 @@ body{
 .sidebar-logo{
     width: 48px;
     height: 48px;
-    background-color: #e8f3ec;
-    border: 1px solid #d0e7da;
+    background-color: #007a45;
+    border: 1px solid #006238;
     border-radius: 12px;
     display: flex;
     align-items: center;
@@ -191,6 +191,7 @@ body{
     height: 40px;
     border-radius: 10px;
     object-fit: contain;
+    background-color: #007a45;
 }
 .sys-title-card{
     display: flex;
@@ -627,6 +628,36 @@ body{
     font-size: 15px;
     background-color: #ac7523;
 }
+  /* Side cards use the empty right column that responsive.css already defines for this page */
+      .side-col{display:flex;flex-direction:column;gap:20px;min-width:0}
+      .main-content:has(> .ins-dashboard-container) > .side-col{grid-column:2;grid-row:3;align-self:start;margin:20px 20px 0 0}
+      @media (max-width:1100px){
+        .main-content:has(> .ins-dashboard-container) > .side-col{grid-column:1;grid-row:4;margin:20px 20px 0 20px}
+      }
+      .side-card{background:#fff;border-radius:16px;border:1px double #0f513225;padding:22px 22px 20px;
+                 box-shadow:0 10px 25px -5px rgba(0,0,0,.08),0 8px 10px -6px rgba(0,0,0,.04)}
+      .side-title{margin:0 0 16px;font-size:18px;font-weight:bold;color:#194b32}
+      .side-scroll{overflow-y:auto;padding-right:6px;margin-right:-6px;scrollbar-width:thin;scrollbar-color:#c5d3ca transparent}
+      .side-scroll--progress{max-height:340px}
+      .side-scroll--feed{max-height:280px}
+      .side-scroll::-webkit-scrollbar{width:6px}
+      .side-scroll::-webkit-scrollbar-thumb{background:#c5d3ca;border-radius:99px}
+      .side-scroll::-webkit-scrollbar-thumb:hover{background:#9fc7b2}
+      .side-empty{margin:0;padding:10px 0;font-size:13px;color:#6b7f76;text-align:center}
+      .gp-class{padding:12px 0;border-top:1px solid #e3e8e5}
+      .gp-class:first-of-type{border-top:0;padding-top:0}
+      .gp-name{font-size:14px;font-weight:bold;color:#194b32;margin-bottom:8px}
+      .gp-row{display:flex;justify-content:space-between;font-size:12px;color:#6b7f76;margin-bottom:4px}
+      .gp-bar{height:7px;background:#e6f0ec;border-radius:99px;margin-bottom:10px;overflow:hidden}
+      .gp-bar i{display:block;height:100%;background:#194b32;border-radius:99px}
+      .gp-note{font-size:12px;padding:6px 10px;border-radius:8px;background:#eef8f2;color:#1f5f45}
+      .gp-note.warn{background:#fff8e6;color:#8a6100}
+      .gp-note.muted{background:#f3f5f4;color:#6b7f76}
+      .ra-item{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid #e3e8e5}
+      .ra-item:first-of-type{border-top:0;padding-top:0}
+      .ra-msg{font-size:13px;color:#1b1f1d}
+      .ra-class{display:block;font-size:11px;color:#6b7f76;margin-top:2px}
+      .ra-time{font-size:11px;color:#8a9690;white-space:nowrap}
 /*student_page*/
 .empty-state{grid-column:1/-1;background:#fff;border-radius:12px;padding:32px;text-align:center;box-shadow:0 1px 4px rgba(0,0,0,.08)}
 .empty-state i{font-size:34px;color:#1b5e3b;margin-bottom:12px}
@@ -1652,7 +1683,7 @@ tbody tr:hover {
   min-height: 92vh;
   box-sizing: border-box;
   padding: 20px;
-  background: #fff;
+  background: #ffffff;
   border-left: 1px solid var(--subsum-line);
   font-family: "Inter", "Segoe UI", Roboto, Arial, sans-serif;
   color: var(--subsum-ink);
@@ -1931,6 +1962,14 @@ tbody tr:hover {
 .subsum-btn-approve {
   background: var(--subsum-green);
   border: 1px solid var(--subsum-green);
+  color: #ffffff;
+}
+.subsum-btn-add {
+  background: var(--subsum-green);
+  border: 1px solid var(--subsum-green);
+  color: #000000;
+}
+.subsum-btn-add:hover {
   color: #194b32;
 }
  
@@ -1949,13 +1988,13 @@ tbody tr:hover {
 }
  
 .subsum-btn-back {
-  background: #f4f5f9;
-  border: 1px solid #d9dce3;
-  color: #6c7280;
+  background: #fcfafac2;
+  border: 1px solid var(--subsum-red);
+  color: #5a0707;
 }
  
 .subsum-btn-back:hover {
-  background: #eceef4;
+  background: #ffffff;
 }
  
 /* ----- Info box ----- */
@@ -2247,7 +2286,7 @@ dialog.argo-dialog .warn{margin:4px 0 12px;padding:10px 12px;border-radius:10px;
             --ad-green: #246b4d;
             --ad-green-dark: #174a35;
             --ad-green-soft: #e6f1ec;
-            --ad-bg: #c5d3ca;;
+            --ad-bg: #c5d3ca;
             --ad-card: #ffffff;
             --ad-line: #e3e9e5;
             --ad-text: #14291f;
