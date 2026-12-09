@@ -208,7 +208,7 @@ $disReturn  = $open ? '' : 'disabled title="This submission is already decided"'
       <meta charset="UTF-8">
       <meta name="viewport" content="width=device-width, initial-scale=1.0">
       <?php require_once 'theme.php'; echo themeHead($conn); ?>
-      <link rel="stylesheet" href="argo.css?v=11">
+      <link rel="stylesheet" href="argo.css?v=14">
       <link rel="stylesheet" href="modal.css">
       <link rel="stylesheet" href="responsive.css?v=5">
       <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
@@ -227,6 +227,7 @@ $disReturn  = $open ? '' : 'disabled title="This submission is already decided"'
       <div class="student_card"><div class="student_info"><div class="initial"><?= h($initials) ?></div><span><?= h($name) ?></span></div></div>
       <ul class="menu">
         <li><a href="coordinator.php"  class="active"><i class="fas fa-book-open"></i><span> Submission Queue</span></a></li>
+        <?php include 'settings_menu.php'; ?>
         <li><a href="logout.php"><i class="fas fa-sign-out-alt"></i><span>Log out</span></a></li>
       </ul>
     </div>
@@ -371,6 +372,7 @@ $disReturn  = $open ? '' : 'disabled title="This submission is already decided"'
       <input type="hidden" name="remarks" id="fRemarks">
     </form>
 <script src="script.js?v=2"></script>
+<script src="settings.js"></script>
 <script>
 (function () {
   var DATA = <?= json_encode($js, JSON_HEX_TAG | JSON_HEX_AMP) ?>, OPEN = <?= $open ? 'true' : 'false' ?>, SUB = <?= json_encode($sub['status']) ?>;
