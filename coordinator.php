@@ -80,8 +80,9 @@ $done = $counts['approved'] + $counts['returned'];
           <link rel="stylesheet" href="">
           <meta charset="UTF-8">
           <meta name="viewport" content="width=device-width, initial-scale=1.0">
-          <link rel="stylesheet" href="argo.css?v=3">
-    <link rel="stylesheet" href="responsive.css?v=3">
+           <?php require_once 'theme.php'; echo themeHead($conn); ?>
+          <link rel="stylesheet" href="argo.css?v=11">
+    <link rel="stylesheet" href="responsive.css?v=5">
           <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
          
           <style>
@@ -117,6 +118,7 @@ $done = $counts['approved'] + $counts['returned'];
             <span>Submission Queue</span>
             </a>
        </li>
+       <?php include 'settings_menu.php'; ?>
        <li>
                 <a href="logout.php">
                     <i class="fas fa-sign-out-alt"></i>
@@ -128,9 +130,9 @@ $done = $counts['approved'] + $counts['returned'];
         <div class="main-content">
           <!--header-->
          <div class="header-wrapper">
-          <div class="header-left">
+         
               <img src="images/cvsulogo.png" alt="logo" class="logo"> 
-          </div>
+       
           <div class="header-center">
              <p> Coordinator Dashboard</p>
           </div>
@@ -248,6 +250,7 @@ $done = $counts['approved'] + $counts['returned'];
 
          </div>
    <script src="script.js?v-=2"></script>
+   <script src="settings.js"></script>
    <script>
    (function () {
      var rows = document.querySelectorAll('tr[data-href]'), chosen = null;

@@ -27,6 +27,40 @@ img, svg { max-width: 100%; }
 .header-wrapper .header-center p { font-size: clamp(20px, 1.3vw, 17px); }
 .header-wrapper .header-center .text-2 { font-size: clamp(10px, 0.9vw, 12px); }
 .header-right { flex: 0 0 auto; }
+.header-wrapper .header-right { gap: 14px; }
+.header-wrapper .profile {
+  gap: 10px;
+  padding: 0;
+  border: 0;
+}
+.header-wrapper .profile-icon {
+  display: grid;
+  flex: 0 0 34px;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 50%;
+  place-items: center;
+  line-height: 1;
+  background: #bdbdbd;
+  color: #1d1d1d;
+  font-size: 15px;
+}
+.header-wrapper .profile-text h1 {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .06em;
+  line-height: 1.2;
+}
+.header-wrapper .profile-text p {
+  display: block;
+  margin: 0;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  color: #194b32;
+}
 
 /* ---------------------------------------------------------------------
    3. Shared pieces that were absolutely positioned

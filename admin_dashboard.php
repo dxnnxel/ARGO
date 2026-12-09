@@ -1,6 +1,7 @@
 <?php
 session_start();
 require_once 'db.php';
+require_once 'term.php';   // current semester / school year (saved in app_settings)
 
 if (!isset($_SESSION["user_id"]) || ($_SESSION["user_role"] ?? "") !== "administrator") {
     header("Location: login.php");
@@ -84,6 +85,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $msg = 'Request rejected and the unused account was removed.';
         }
 
+    } elseif ($action === 'set_term') {
+        $semNew = $_POST['semester'] ?? '';
+        $syNew  = trim($_POST['school_year'] ?? '');
+        if (isset(SEMESTER_RANK[$semNew]) && preg_match('/^(\d{4})-(\d{4})$/', $syNew, $m) && (int) $m[2] === (int) $m[1] + 1) {
+            saveTerm($conn, $semNew, $syNew, $adminId);
+            $msg = "Current term set to $semNew, A.Y. $syNew. Classes from any other term are now in the Archive.";
+        } else {
+            $msg = 'Choose a valid semester and school year.';
+        }
     } elseif (in_array($action, ['activate', 'deactivate', 'remove_user'], true)) {
         $u = run($conn, 'SELECT role FROM users WHERE id = ?', 'i', [$id])[0] ?? null;
         if (!$u || $id === $adminId || $u['role'] === 'administrator') { $msg = 'That account cannot be changed here.'; }
@@ -139,6 +149,8 @@ $stats = [
     ["icon" => "fa-heartbeat",      "tone" => "green", "label" => "System Status",      "value" => "Online",                   "note" => "All services operational"],
 ];
 $roles = ["Student", "Instructor", "Coordinator", "Administrator"];
+$termCounts = run($conn, 'SELECT COUNT(*) AS total, COALESCE(SUM(CASE WHEN ' . archivedCond('s') . ' THEN 1 ELSE 0 END), 0) AS archived FROM subjects s')[0] ?? ['total' => 0, 'archived' => 0];
+$y0 = (int) substr(CURRENT_SCHOOL_YEAR, 0, 4);
 $csrf = h($_SESSION['csrf']);
 ?>
 <!DOCTYPE html>
@@ -146,9 +158,10 @@ $csrf = h($_SESSION['csrf']);
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <?php require_once 'theme.php'; echo themeHead($conn); ?>
     <title>Admin Dashboard</title>
-    <link rel="stylesheet" href="argo.css?v=2"/>
-    <link rel="stylesheet" href="responsive.css?v=3">
+    <link rel="stylesheet" href="argo.css?v=11"/>
+    <link rel="stylesheet" href="responsive.css?v=5">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
     
 </head>
@@ -158,7 +171,7 @@ $csrf = h($_SESSION['csrf']);
     <!-- sidebar -->
     <div class="sidebar">
         <div class="brand">
-            <div class="sidebar-logo"><div class="initial"><img class="logo" src="images/cvsulogo.png" alt="CvSU logo"></div></div>
+            <div class="sidebar-logo"><img class="logo" src="images/cvsulogo.png" alt="CvSU logo"></div>
             <div class="sys-title-card">
                 <div class="sys-title">A.R.G.O</div>
                 <div class="sys-description">Academic Record Grades Organizer</div>
@@ -176,6 +189,7 @@ $csrf = h($_SESSION['csrf']);
         <ul class="menu">
             <li class="menu-label">Administration</li>
             <li><a href="admin_dashboard.php" class="active"><i class="fas fa-th-large"></i><span>User Management</span></a></li>
+            <?php include 'settings_menu.php'; ?>
             <li><a href="logout.php"><i class="fas fa-sign-out-alt"></i><span>Log out</span></a></li>
         </ul>
     </div>
@@ -184,7 +198,7 @@ $csrf = h($_SESSION['csrf']);
     <main class="admin-main">
         <div class="topbar">
             <div class="topbar-left">
-                <img src="images/cvsulogo.png" alt="CvSU logo">
+                <img class="logo admin-topbar-logo" src="images/cvsulogo.png" alt="CvSU logo">
                 <h1 class="topbar-title">Admin Dashboard</h1>
             </div>
             <div class="topbar-right">
@@ -237,6 +251,33 @@ $csrf = h($_SESSION['csrf']);
                         <a href="coordinator.php">Open Coordinator Portal <i class="fas fa-arrow-right"></i></a>
                     </div>
                 </div>
+            </section>
+
+            <!-- current semester / school year (decides which classes are archived) -->
+            <section class="card" id="academic-term">
+                <div class="card-head">
+                    <div>
+                        <h3>Academic term</h3>
+                        <p class="sub">Classes from any other semester or school year move to the Archive automatically.</p>
+                    </div>
+                    <span class="pill"><i class="fas fa-calendar-alt"></i> <?= h(CURRENT_SEMESTER) ?> &middot; A.Y. <?= h(CURRENT_SCHOOL_YEAR) ?></span>
+                </div>
+                <form method="post" style="display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end;margin-top:14px">
+                    <input type="hidden" name="csrf" value="<?= $csrf ?>">
+                    <input type="hidden" name="action" value="set_term">
+                    <label style="font-size:12px;color:#6b7f76">Semester<br>
+                        <select name="semester" style="margin-top:4px;padding:8px 10px;border:1px solid #c5d3ca;border-radius:8px;min-width:170px">
+                            <?php foreach (array_keys(SEMESTER_RANK) as $o): ?><option<?= $o === CURRENT_SEMESTER ? ' selected' : '' ?>><?= h($o) ?></option><?php endforeach; ?>
+                        </select>
+                    </label>
+                    <label style="font-size:12px;color:#6b7f76">School year<br>
+                        <select name="school_year" style="margin-top:4px;padding:8px 10px;border:1px solid #c5d3ca;border-radius:8px;min-width:140px">
+                            <?php for ($y = $y0 - 4; $y <= $y0 + 2; $y++): $v = $y . '-' . ($y + 1); ?><option<?= $v === CURRENT_SCHOOL_YEAR ? ' selected' : '' ?>><?= h($v) ?></option><?php endfor; ?>
+                        </select>
+                    </label>
+                    <button type="submit" class="um-btn" onclick="return confirm('Change the current term? Classes from any other term will move to the Archive.')">Save term</button>
+                </form>
+                <p class="sub" style="margin-top:12px"><?= (int) $termCounts['total'] - (int) $termCounts['archived'] ?> current class(es) &middot; <?= (int) $termCounts['archived'] ?> archived</p>
             </section>
 
             <!-- stats -->
@@ -368,6 +409,7 @@ $csrf = h($_SESSION['csrf']);
 
 </div>
 <script src="script.js?v=2"></script>
+<script src="settings.js"></script>
 <script>
 (function () {
     var search = document.getElementById('umSearch');

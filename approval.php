@@ -207,9 +207,10 @@ $disReturn  = $open ? '' : 'disabled title="This submission is already decided"'
       <title>ARGO</title>
       <meta charset="UTF-8">
       <meta name="viewport" content="width=device-width, initial-scale=1.0">
-      <link rel="stylesheet" href="argo.css?v=3">
+      <?php require_once 'theme.php'; echo themeHead($conn); ?>
+      <link rel="stylesheet" href="argo.css?v=11">
       <link rel="stylesheet" href="modal.css">
-      <link rel="stylesheet" href="responsive.css?v=3">
+      <link rel="stylesheet" href="responsive.css?v=5">
       <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
       
     </head>
@@ -233,7 +234,7 @@ $disReturn  = $open ? '' : 'disabled title="This submission is already decided"'
     <!--main-content-->
     <div class="main-content">
       <div class="header-wrapper">
-        <div class="header-left"><img src="images/cvsulogo.png" alt="logo" class="logo"></div>
+        <img src="images/cvsulogo.png" alt="logo" class="logo">
         <div class="header-center"><p> Grade Approval</p></div>
         <div class="header-right">
           <div class="profile"><i class="far fa-user profile-icon"></i>

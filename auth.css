@@ -47,6 +47,8 @@ body {
 }
 
 .verification-brand {
+    display: flex;
+    justify-content: center;
     padding: 24px 30px;
     border-bottom: 1px solid var(--border-color);
 }

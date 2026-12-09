@@ -2,6 +2,7 @@
 session_start();
 require_once 'db.php';
 require_once 'grading.php';   // shared grading rules + database upgrade
+require_once 'term.php';      // archived classes cannot be edited
 
 if (!$conn->query("SHOW COLUMNS FROM activities LIKE 'is_group'")->num_rows)   // 0 = individual activity, 1 = group activity
     $conn->query('ALTER TABLE activities ADD COLUMN is_group TINYINT(1) NOT NULL DEFAULT 0');
@@ -35,6 +36,8 @@ $initials = strtoupper(substr($parts[0], 0, 1) . substr(end($parts), 0, 1));
 $subjectId = (int) ($_GET['subject_id'] ?? $_POST['subject_id'] ?? $_SESSION['subject_id'] ?? 0);
 $subject = $subjectId ? (run($conn, 'SELECT * FROM subjects WHERE id = ?', 'i', [$subjectId])[0] ?? null) : null;
 if (!$subject) { header('Location: index.php'); exit; }   
+/* a class of an earlier semester is archived: no group changes, show it read-only in the student list */
+if (isArchivedRow($subject)) { header('Location: list.php?subject_id=' . $subjectId); exit; }
 $_SESSION['subject_id'] = $subjectId;
 $lab = hasLab(subjectCase($subject));   // lab subjects: a group activity counts as Lecture or Laboratory                
 
@@ -249,13 +252,16 @@ $js = [
         <title>ARGO</title>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <link rel="stylesheet" href="argo.css?v=3">
-        <link rel="stylesheet" href="responsive.css?v=3">
+        <?php require_once 'theme.php'; echo themeHead($conn); ?>
+        <link rel="stylesheet" href="argo.css?v=11">
+        <link rel="stylesheet" href="responsive.css?v=5">
         <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
         <style>
           tr.set-row td{background:#dcebe3 !important;color:#1b4d3a;font-size:13px;font-weight:700;padding:10px 14px !important;text-align:left}
           tr.set-row .set-use{margin-left:12px;font-weight:400;color:#4b5f55}
           tr.set-row .set-tag{margin-left:8px;padding:2px 8px;border-radius:999px;background:#1b4d3a;color:#fff;font-size:10px;letter-spacing:.06em}
+          html.dark tr.set-row td{background:#1c2b23 !important;color:var(--d-accent)}
+          html.dark tr.set-row .set-use{color:var(--d-muted)}
         </style>
     </head>
     <body>
@@ -284,6 +290,7 @@ $js = [
         <li><button type="button" id="btnGrade" class="subsum-btn subsum-btn-add"><i class="fas fa-pen"></i> GRADE GROUP</button></li>
         <li><button type="button" id="btnRemove" class="subsum-btn subsum-btn-return"><i class="fas fa-trash"></i> REMOVE GROUP</button></li>
         <li><button type="button" id="btnRemoveSet" class="subsum-btn subsum-btn-return"><i class="fas fa-trash"></i> REMOVE GROUP SET</button></li>
+        <?php include 'settings_menu.php'; ?>
         <li><a href="logout.php"><i class="fas fa-sign-out-alt"></i><span>Log out</span></a></li>
       </ul>
     </div>
@@ -291,7 +298,7 @@ $js = [
     <div class="main-content">
       <!--header-->
       <div class="header-wrapper">
-        <div class="header-left"><img src="images/cvsulogo.png" alt="logo" class="logo"></div>
+        <img src="images/cvsulogo.png" alt="logo" class="logo">
         <div class="header-center">
            <p>Group Settings</p>
         </div>
@@ -591,6 +598,7 @@ $js = [
       </form>
     </dialog>
 <script src="script.js?v=2"></script>
+<script src="settings.js"></script>
 <script>
 (function () {
   var D = <?= json_encode($js, JSON_HEX_TAG | JSON_HEX_AMP) ?>;

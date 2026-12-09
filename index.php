@@ -2,6 +2,7 @@
 session_start();
 require_once 'db.php';          // your existing mysqli connection ($conn)
 require_once 'grading.php';     // shared grading rules + database upgrade (adds subjects.grading_case)
+require_once 'term.php';          // current semester; older classes live in archive_instructor.php
 require_once 'activity_log.php'; // recent-activity log (creates the activity_log table if missing)
 
 if (!isset($_SESSION["user_id"]) || !in_array($_SESSION["user_role"] ?? "", ["instructor", "administrator"], true)) {
@@ -62,8 +63,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $gcase = (int) ($_POST['grading_case'] ?? 1);
         if (!isset(CASES[$gcase])) $gcase = 1;
         $sched = trim($_POST['schedule'] ?? '');
-        $sem   = in_array($_POST['semester'] ?? '', ['1st Semester', '2nd Semester', 'Summer'], true) ? $_POST['semester'] : '2nd Semester';
-        $year  = trim($_POST['school_year'] ?? '');
+        $sem   = CURRENT_SEMESTER;          // new classes always belong to the current term set by the administrator
+        $year  = CURRENT_SCHOOL_YEAR;
         if ($code === '' || $title === '') { $msg = 'Enter the subject code and the subject title.'; }
         else {
             $newId = newClassId($conn);
@@ -102,7 +103,7 @@ unset($_SESSION['flash']);
 /* ---------- classes of this instructor (administrators see all) ---------- */
 $sql = 'SELECT s.id, s.code, s.title, s.section, s.join_code,
                (SELECT COUNT(*) FROM enrollments e WHERE e.subject_id = s.id) AS students
-          FROM subjects s ' . ($isAdmin ? '' : 'WHERE s.instructor_id = ? ') . 'ORDER BY s.code, s.section, s.id';
+          FROM subjects s WHERE NOT ' . archivedCond('s') . ($isAdmin ? '' : ' AND s.instructor_id = ?') . ' ORDER BY s.code, s.section, s.id';
 $classes = $isAdmin ? run($conn, $sql) : run($conn, $sql, 'i', [$userId]);
 $total = count($classes);
 function classLabel(array $c): string { return $c['code'] . (($c['section'] ?? '') !== '' ? '_' . $c['section'] : ''); }
@@ -148,7 +149,7 @@ if ($ids) {
     $feed = run($conn, "SELECT l.message, l.created_at, s.code, s.section
                           FROM activity_log l JOIN subjects s ON s.id = l.subject_id
                          WHERE l.subject_id IN ($in)
-                         ORDER BY l.created_at DESC, l.id DESC LIMIT 6");
+                         ORDER BY l.created_at DESC, l.id DESC LIMIT 20");
 }
 ?>
 <!DOCTYPE html>
@@ -160,11 +161,12 @@ if ($ids) {
         <link rel="stylesheet" href="">
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <?php require_once 'theme.php'; echo themeHead($conn); ?>
     </head>
-    <link rel="stylesheet" href="argo.css?v=4"/>
-    <link rel="stylesheet" href="responsive.css?v=3">
+    <link rel="stylesheet" href="argo.css?v=11"/>
+    <link rel="stylesheet" href="responsive.css?v=5">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
-   
+    
     <body>
         <!--sidebar-->
         <div class="sidebar">
@@ -193,11 +195,18 @@ if ($ids) {
             </a>
        </li>
        <li>
+         <a href="archive_instructor.php">
+            <i class="fas fa-archive"></i>
+            <span>Archive</span>
+         </a>
+       </li>
+       <li>
         <button type="button" id="btnCreate" class="subsum-btn subsum-btn-add"><i class="fas fa-plus"></i> CREATE CLASS</button>
        </li>
        <li>
          <button type="button" id="btnRemove" class="subsum-btn subsum-btn-return"><i class="fas fa-trash"></i> REMOVE CLASS</button>
        </li>
+       <?php include 'settings_menu.php'; ?>
        <li>
             <a href="logout.php">
                <i class="fas fa-sign-out-alt"></i>
@@ -210,9 +219,9 @@ if ($ids) {
         <div class="main-content">
           <!--header-->
          <div class="header-wrapper">
-          <div class="header-left">
+         
               <img src="images/cvsulogo.png" alt="logo" class="logo">
-          </div>
+          
           <div class="header-center">
              <p> Instructor Dashboard</p>
           </div>
@@ -232,7 +241,7 @@ if ($ids) {
                <p><?= date('l, F j') ?></p>
             </div>
             <div class="dahsboard-card">
-               
+               <h1 class="ins">Instructor Dashboard,</h1>
                <div class="dahsboard">
                   <span class="your-classes">Your Classes</span>
                   <div class="message">
@@ -282,6 +291,7 @@ if ($ids) {
           <aside class="side-col">
             <section class="side-card">
               <h2 class="side-title">Grading progress</h2>
+              <div class="side-scroll side-scroll--progress">
               <?php if (!$classes): ?>
                 <p class="side-empty">Create a class to start tracking grading.</p>
               <?php else: foreach ($classes as $c):
@@ -309,10 +319,12 @@ if ($ids) {
                   <?php endif; ?>
                 </div>
               <?php endforeach; endif; ?>
+              </div>
             </section>
 
             <section class="side-card">
               <h2 class="side-title">Recent activity</h2>
+              <div class="side-scroll side-scroll--feed">
               <?php if (!$feed): ?>
                 <p class="side-empty">No activity yet. Updates appear here as you manage your classes.</p>
               <?php else: foreach ($feed as $f): ?>
@@ -322,6 +334,7 @@ if ($ids) {
                   <span class="ra-time"><?= h(timeAgo($f['created_at'])) ?></span>
                 </div>
               <?php endforeach; endif; ?>
+              </div>
             </section>
           </aside>
         </div>
@@ -352,8 +365,8 @@ if ($ids) {
             </select></div>
           <div class="row2">
             <div class="dlg-field"><label class="dlg-label" for="cSem">Semester</label>
-              <select class="txt" id="cSem" name="semester"><option>1st Semester</option><option selected>2nd Semester</option><option>Summer</option></select></div>
-            <div class="dlg-field"><label class="dlg-label" for="cYear">School year</label><input class="txt" id="cYear" name="school_year" maxlength="12" value="2025-2026"></div>
+              <input class="txt" id="cSem" value="<?= h(CURRENT_SEMESTER) ?>" readonly></div>
+            <div class="dlg-field"><label class="dlg-label" for="cYear">School year</label><input class="txt" id="cYear" value="<?= h(CURRENT_SCHOOL_YEAR) ?>" readonly></div>
           </div>
         </div>
         <div class="dlg-foot"><button type="button" class="btn" data-close>Cancel</button><button type="submit" class="btn btn-primary">Create</button></div>
@@ -383,7 +396,7 @@ if ($ids) {
         <div class="dlg-foot"><button type="button" class="btn" data-close>Cancel</button><button type="submit" class="btn btn-danger">Remove</button></div>
       </form>
     </dialog>
-
+          <script src="settings.js"></script>
          <script src="script.js?v=2"></script>
          <script>
          (function () {

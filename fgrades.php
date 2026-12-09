@@ -1,6 +1,7 @@
 <?php
 session_start();
 require_once 'db.php';
+require_once 'term.php';   // only the current semester counts here; older ones are in archive.php
 
 if (!isset($_SESSION['user_id'])) {
     header('Location: login.php');
@@ -43,6 +44,7 @@ $stmt = $conn->prepare(
   LEFT JOIN group_members gm ON gm.subject_id = sub.id AND gm.user_id = e.user_id
   LEFT JOIN group_scores gs ON gs.activity_id = a.id AND gs.group_id = gm.group_id
       WHERE e.user_id = ?
+        AND NOT ' . archivedCond('sub') . '
       ORDER BY sub.code'
 );
 $stmt->bind_param('i', $uid);
@@ -135,14 +137,18 @@ function remark($g) {
   <title>ARGO</title>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <link rel="stylesheet" href="argo.css?v=3">
-  <link rel="stylesheet" href="responsive.css?v=3">
+  <?php require_once 'theme.php'; echo themeHead($conn); ?>
+  <link rel="stylesheet" href="argo.css?v=11">
+  <link rel="stylesheet" href="responsive.css?v=5">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
   <style>
     .gr-pending { color: #9aa6a0; }
     .gr-gwa-note { font-size: 12px; color: #6b7c74; margin-left: 4px; }
     .gr-empty { padding: 32px; text-align: center; color: #6b7c74; }
-    .gr-td--code { color: #6b7c74; }
+    .gr-summary { display: flex; flex-wrap: wrap; gap: 16px; padding: 24px 32px; }
+    .gr-stat { flex: 1 1 140px; background: #eef4f0; border: 1px solid #c5d3ca; border-radius: 12px; padding: 16px; text-align: center; }
+    .gr-stat-num { display: block; font-size: 28px; font-weight: bold; color: #194b32; }
+    .gr-stat-label { font-size: 12px; color: #6b7c74; }
   </style>
 </head>
 <body>
@@ -169,7 +175,9 @@ function remark($g) {
     </div>
     <ul class="menu">
       <li><a href="student.php"><i class="fas fa-book-open"></i><span> My Subject</span></a></li>
-      <li><a href="fgrades.php"  class="active"><i class="fas fa-file-alt"></i><span>Final Grades</span></a></li>
+      <li><a href="fgrades.php"  class="active"><i class="fas fa-file-alt"></i><span>Grades</span></a></li>
+      <li><a href="archive.php"><i class="fas fa-archive"></i><span>Archive</span></a></li>
+      <?php include 'settings_menu.php'; ?>
       <li><a href="logout.php"><i class="fas fa-sign-out-alt"></i><span>Log out</span></a></li>
     </ul>
   </div>
@@ -177,7 +185,7 @@ function remark($g) {
   <!--main-content-->
   <div class="main-content">
     <div class="header-wrapper">
-      <div class="header-left"><img src="images/cvsulogo.png" alt="logo" class="logo"></div>
+     <img src="images/cvsulogo.png" alt="logo" class="logo">
       <div class="header-center"><p>CvSU E-Grade</p></div>
       <div class="header-right">
         <div class="profile"><i class="far fa-user profile-icon"></i>
@@ -193,46 +201,17 @@ function remark($g) {
     <div class="card-container">
       <div class="card-Consultation">
         <div class="gr-header">
-          <div><h1 class="gr-title">Final Grades</h1></div>
+          <div><h1 class="gr-title">General Weighted Average</h1></div>
         </div>
 
-        <div class="gr-table-wrap">
-          <table class="gr-table">
-            <thead>
-              <tr>
-                <th class="gr-th gr-th--left">Subject</th>
-                <th class="gr-th">Code</th>
-                <th class="gr-th">Initial Grade (Midterm)</th>
-                <th class="gr-th">Final Grade</th>
-                <th class="gr-th">Remarks</th>
-              </tr>
-            </thead>
-            <tbody>
-            <?php if (!$subjects): ?>
-              <tr><td class="gr-empty" colspan="5">No grades have been recorded yet.</td></tr>
-            <?php else: foreach ($subjects as $s):
-                $hasFin = $s['final_grade'] !== null && $s['final_grade'] !== '';
-                $hasMid = $s['midterm_grade'] !== null && $s['midterm_grade'] !== '';
-                $rowRemark = $hasFin ? remark((float)$s['final_grade']) : '';
-            ?>
-              <tr class="gr-row">
-                <td class="gr-td gr-td--name"><?= htmlspecialchars($s['subject_name']) ?></td>
-                <td class="gr-td gr-td--code"><?= htmlspecialchars($s['subject_code']) ?></td>
-                <td class="gr-td">
-                  <?php if ($hasMid): ?>
-                    <span class="gr-score"><?= fmt($s['midterm_grade']) ?></span>
-                  <?php else: ?><span class="gr-pending">Not yet recorded</span><?php endif; ?>
-                </td>
-                <td class="gr-td">
-                  <?php if ($hasFin): ?>
-                    <span class="gr-score"><?= fmt($s['final_grade']) ?></span>
-                  <?php else: ?><span class="gr-pending">Not yet recorded</span><?php endif; ?>
-                </td>
-                <td class="gr-td"><?= $rowRemark !== '' ? htmlspecialchars($rowRemark) : '<span class="gr-pending">Pending</span>' ?></td>
-              </tr>
-            <?php endforeach; endif; ?>
-            </tbody>
-          </table>
+        <div class="gr-summary">
+          <?php if (!$subjects): ?>
+            <div class="gr-empty">You are not enrolled in any subject yet.</div>
+          <?php else: ?>
+            <div class="gr-stat"><span class="gr-stat-num"><?= count($subjects) ?></span><span class="gr-stat-label">Enrolled subjects</span></div>
+            <div class="gr-stat"><span class="gr-stat-num"><?= $midCount ?></span><span class="gr-stat-label">With midterm grade</span></div>
+            <div class="gr-stat"><span class="gr-stat-num"><?= $finCount ?></span><span class="gr-stat-label">With final grade</span></div>
+          <?php endif; ?>
         </div>
 
         <div class="gr-footer">
@@ -246,31 +225,13 @@ function remark($g) {
               <span class="gr-gwa-note">Based on midterm grades. Updates to Final GWA once all final grades are recorded.</span>
             <?php endif; ?>
           </div>
-          <button class="gr-download-btn" onclick="downloadPDF()">↓ Download</button>
+          <button class="gr-download-btn" onclick="window.print()">↓ Download</button>
         </div>
       </div>
     </div>
   </div>
-   <script src="script.js?v=2"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
-  <script>
-    function downloadPDF() {
-      const el  = document.querySelector('.card-Consultation');
-      const btn = el.querySelector('.gr-download-btn');
-      btn.style.display = 'none';              // hide the button in the PDF
-
-      html2pdf().set({
-        margin: 10,
-        filename: 'Final_Grades.pdf',
-        image: { type: 'jpeg', quality: 0.98 },
-        html2canvas: { scale: 2 },
-        jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' }
-      }).from(el).save().then(() => { btn.style.display = ''; });
-    }
-  </script>
-  <script src="script.js?v=2"></script>
-
   
 </body>
-   
+    <script src="script.js?v=2"></script>
+    <script src="settings.js"></script>
 </html>

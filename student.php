@@ -1,6 +1,7 @@
 <?php
 session_start();
 require_once 'db.php';
+require_once 'term.php';   // current semester; older classes live in archive.php
 
 if (!isset($_SESSION['user_id'])) {
     header('Location: login.php');
@@ -26,6 +27,7 @@ $stmt = $conn->prepare(
        FROM enrollments e
        JOIN subjects s ON s.id = e.subject_id
       WHERE e.user_id = ?
+        AND NOT ' . archivedCond('s') . '
       ORDER BY s.code'
 );
 $stmt->bind_param('i', $userId);
@@ -58,6 +60,7 @@ $passingRate = $released > 0 ? round($passed / $released * 100) : 0;
 $stmt = $conn->prepare(
     'SELECT id, code, title, units, schedule FROM subjects
       WHERE id NOT IN (SELECT subject_id FROM enrollments WHERE user_id = ?)
+        AND NOT ' . archivedCond('subjects') . '
       ORDER BY code'
 );
 $stmt->bind_param('i', $userId);
@@ -72,8 +75,9 @@ $colors = ['teal', 'olive', 'green'];
     <title>ARGO</title>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="stylesheet" href="argo.css?v=5">
-    <link rel="stylesheet" href="responsive.css?V=2">
+    <?php require_once 'theme.php'; echo themeHead($conn); ?>
+    <link rel="stylesheet" href="argo.css?v=11">
+    <link rel="stylesheet" href="responsive.css?v=5">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
    </head>
 
@@ -96,6 +100,8 @@ $colors = ['teal', 'olive', 'green'];
         </div>
      </div>
      <ul class="menu">
+      
+
         <li>
             <a href="student.php"  class="active">
            <i class="fas fa-book-open" ></i>
@@ -109,20 +115,29 @@ $colors = ['teal', 'olive', 'green'];
             </a>
        </li>
        <li>
-            <a href="logout.php">
-            <i class="fas fa-sign-out-alt"></i>
-            <span>Log out</span>
-            </a>
+         <a href="archive.php">
+            <i class="fas fa-archive"></i>
+            <span>Archive</span>
+         </a>
        </li>
+       <?php include 'settings_menu.php'; ?>
+          <li>
+               <a href="logout.php">
+               <i class="fas fa-sign-out-alt"></i>
+               <span>Log out</span>
+               </a>
+       </li>
+       
+
     </ul>
     </div>
 
     <!--main-content-->
      <div class="main-content">
          <div class="header-wrapper">
-          <div class="header-left">
+          
               <img src="images/cvsulogo.png" alt="logo" class="logo">
-          </div>
+          
           <div class="header-center">
              <p> CvSU E-Grade </p>
           </div>
@@ -139,7 +154,7 @@ $colors = ['teal', 'olive', 'green'];
 
          <div class="main-page-student">
             <h1>Subjects</h1>
-            <p>2nd Semester ● A.Y. 2025-2026</p>
+            <p><?= htmlspecialchars(CURRENT_SEMESTER) ?> ● A.Y. <?= htmlspecialchars(CURRENT_SCHOOL_YEAR) ?></p>
          </div>
 
          <div class="greet-card-container">
@@ -294,6 +309,6 @@ $colors = ['teal', 'olive', 'green'];
   </div>
       </div>
       <script src="script.js?v=2"></script>
-      
+      <script src="settings.js"></script>
    </body>
 </html>

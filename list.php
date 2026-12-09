@@ -3,6 +3,7 @@ session_start();
 require_once 'db.php';          // your existing mysqli connection ($conn)
 
 require_once 'grading.php';   // weights, cases, grade formula, database upgrade
+require_once 'term.php';      // archived classes are read-only
 
 /* ---------- settings ---------- */
 $ENFORCE_ROLE = false;           // only users with role 'instructor' may open this page
@@ -36,7 +37,9 @@ $subject = $subjectId ? (run($conn, 'SELECT * FROM subjects WHERE id = ?', 'i', 
 if (!$subject) { header('Location: index.php'); exit; }   
 $_SESSION['subject_id'] = $subjectId;
 $case = subjectCase($subject);
-$lab = hasLab($case);                    
+$lab = hasLab($case);
+$readOnly = isArchivedRow($subject);      // class of an earlier semester: view only
+$backUrl  = $readOnly ? 'archive_instructor.php' : 'index.php';                    
 
 $_SESSION['csrf'] = $_SESSION['csrf'] ?? bin2hex(random_bytes(16));
 
@@ -45,6 +48,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!hash_equals($_SESSION['csrf'], $_POST['csrf'] ?? '')) { http_response_code(400); exit('Bad request'); }
     $action = $_POST['action'] ?? '';
     $msg = '';
+    if ($readOnly) { $_SESSION['flash'] = 'This class is archived and read-only.'; header('Location: list.php?subject_id=' . $subjectId); exit; }
 
     if ($action === 'add_activity') {
         $term = $_POST['term'] ?? '';
@@ -189,8 +193,9 @@ foreach ($scores as $byAct) { foreach ($byAct as $aid => $v) { $scoreCount[$aid]
         <title>ARGO</title>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <link rel="stylesheet" href="argo.css?v=4">
-        <link rel="stylesheet" href="responsive.css?v=3">
+        <?php require_once 'theme.php'; echo themeHead($conn); ?>
+        <link rel="stylesheet" href="argo.css?v=11">
+        <link rel="stylesheet" href="responsive.css?v=5">
         <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
     </head>
     <body>
@@ -221,6 +226,7 @@ foreach ($scores as $byAct) { foreach ($byAct as $aid => $v) { $scoreCount[$aid]
         <li> <button type="button" id="btnAdd" class="subsum-btn subsum-btn-add"><i class="fas fa-plus"></i> ADD ACTIVITIES</button></li>
         <li><button type="button" id="btnRemove" class="subsum-btn subsum-btn-return"><i class="fas fa-trash"></i> REMOVE ACTIVITIES</button></li>
         <li><a href="groups.php?subject_id=<?= $subjectId ?>"><i class="fas fa-users"></i><span>Group Settings</span></a></li>
+        <?php include 'settings_menu.php'; ?>
         <li><a href="logout.php"><i class="fas fa-sign-out-alt"></i><span>Log out</span></a></li>
        
       </ul>
@@ -229,7 +235,7 @@ foreach ($scores as $byAct) { foreach ($byAct as $aid => $v) { $scoreCount[$aid]
     <div class="main-content">
       <!--header-->
       <div class="header-wrapper">
-        <div class="header-left"><img src="images/cvsulogo.png" alt="logo" class="logo"></div>
+       <img src="images/cvsulogo.png" alt="logo" class="logo">
         <div class="header-center">
            <p>Student Grade Portal</p>
         </div>
@@ -249,6 +255,7 @@ foreach ($scores as $byAct) { foreach ($byAct as $aid => $v) { $scoreCount[$aid]
         <div class="info-item"><span class="info-label">PROGRAM:</span><span class="info-value">BSCS</span></div>
         <div class="info-item"><span class="info-label">SECTION:</span><span class="info-value">2B</span></div>
         <div class="info-item"><span class="info-label">GRADING:</span><span class="info-value"><?= h($lab ? CASES[$case][0] . '% LEC / ' . CASES[$case][1] . '% LAB' : '100% LEC') ?></span></div>
+        <?php if ($readOnly): ?><div class="info-item"><span class="info-label">STATUS:</span><span class="info-value">ARCHIVED (READ-ONLY)</span></div><?php endif; ?>
         <div class="info-item"><span class="info-label">SEMESTER:</span><span class="info-value"><?= h(strtoupper($subject['semester'])) ?></span></div>
       </div>
 
@@ -323,8 +330,8 @@ foreach ($scores as $byAct) { foreach ($byAct as $aid => $v) { $scoreCount[$aid]
               <?= $subStatus === 'pending' ? 'Submitted (waiting for approval)' : ($subStatus === 'approved' ? 'Approved' : ($subStatus === 'returned' ? '&larr; Resubmit (returned)' : '&larr; Submit')) ?>
             </button>
           </form>
-          <a href="index.php" style="text-decoration: none;">
-            <button type="button" class="subsum-btn subsum-btn-back">&larr; Back to Classes</button>
+          <a href="<?= h($backUrl) ?>" style="text-decoration: none;">
+            <button type="button" class="subsum-btn subsum-btn-back">&larr; <?= $readOnly ? 'Back to Archive' : 'Back to Classes' ?></button>
           </a>
         </div>
 
@@ -428,6 +435,7 @@ foreach ($scores as $byAct) { foreach ($byAct as $aid => $v) { $scoreCount[$aid]
         </div>
       </form>
     </dialog>
+<script src="settings.js"></script>
 <script src="script.js?v=2"></script>
 <script>
 (function () {
@@ -494,5 +502,13 @@ foreach ($scores as $byAct) { foreach ($byAct as $aid => $v) { $scoreCount[$aid]
   <?php if ($flash !== ''): ?>alert(<?= json_encode($flash) ?>);<?php endif; ?>
 })();
 </script>
+    <?php if ($readOnly): ?>
+    <style>
+      /* hide the whole menu rows (not just the buttons) so Log out moves up next to Student List */
+      .sidebar .menu li:has(#btnAdd), .sidebar .menu li:has(#btnRemove), .sidebar .menu li:has(a[href^="groups.php"]) { display: none !important; }
+      .subsum-btn-submit { display: none !important; }
+    </style>
+    <script>document.querySelectorAll('.score-input').forEach(function (i) { i.disabled = true; });</script>
+    <?php endif; ?>
     </body>
 </html>

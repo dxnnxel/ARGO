@@ -783,7 +783,7 @@ if (
 
     <link
         rel="stylesheet"
-        href="auth.css?v=2"
+        href="auth.css?v=3"
     >
 
     <link

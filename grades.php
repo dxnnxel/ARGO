@@ -35,6 +35,7 @@ $initials = strtoupper(substr($parts[0], 0, 1) . substr(end($parts), 0, 1));
 
 /* ---------- the subject: must be one this student is enrolled in ---------- */
 $subjectId = (int) ($_GET['subject_id'] ?? 0);
+$backUrl   = ($_GET['from'] ?? '') === 'archive' ? 'archive.php' : 'student.php';   // where the back arrow goes
 $row = $subjectId ? (run($conn, 'SELECT s.code, s.title, s.grading_case, e.grade, e.attendance, e.participation
                                    FROM enrollments e JOIN subjects s ON s.id = e.subject_id
                                   WHERE e.user_id = ? AND e.subject_id = ?', 'ii', [$userId, $subjectId])[0] ?? null) : null;
@@ -83,8 +84,9 @@ function cardNote(array $t): string {
           <link rel="stylesheet" href="">
           <meta charset="UTF-8">
           <meta name="viewport" content="width=device-width, initial-scale=1.0">
-          <link rel="stylesheet" href="argo.css?v=3">
-          <link rel="stylesheet" href="responsive.css?v=3">
+          <?php require_once 'theme.php'; echo themeHead($conn); ?>
+          <link rel="stylesheet" href="argo.css?v=11">
+          <link rel="stylesheet" href="responsive.css?v=5">
           <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
           <style>.gr-pending{padding:34px;text-align:center;color:#6b7f76}@media print{.sidebar,.header-wrapper,.gr-back-btn,.gr-download-btn,.gr-tabs{display:none}}</style>
          </head>
@@ -125,7 +127,14 @@ function cardNote(array $t): string {
                 <i class="fas fa-file-alt"></i>  
                 <span>Final Grades</span>
                 </a>  
-             </li> 
+             </li>
+       <li>
+            <a href="archive.php">
+            <i class="fas fa-archive"></i>
+            <span>Archive</span>
+            </a>
+       </li> 
+       <?php include 'settings_menu.php'; ?>
              <li>
                 <a href="logout.php">
                     <i class="fas fa-sign-out-alt"></i>
@@ -138,9 +147,9 @@ function cardNote(array $t): string {
          <div class="main-content">
           <!--header-->
              <div class="header-wrapper">
-          <div class="header-left">
+         
               <img src="images/cvsulogo.png" alt="logo" class="logo"> 
-          </div>
+     
           <div class="header-center">
              <p> CvSU E-Grade </p>
           </div>
@@ -183,7 +192,7 @@ function cardNote(array $t): string {
         <h1 class="gr-title">Grade Report Breakdown</h1>
         <p class="gr-subtitle"><?= h($row['code'] . ' – ' . $row['title']) ?></p>
       </div>
-     <a href="student.php"><button class="gr-back-btn" aria-label="Back" >←</button></a>
+     <a href="<?= h($backUrl) ?>"><button class="gr-back-btn" aria-label="Back" >←</button></a>
     </div>
 
   <?php if (!$released): ?>
@@ -247,6 +256,7 @@ function cardNote(array $t): string {
   <?php endif; ?>
 
   </div>
+  <script src="settings.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
   <script>
   document.querySelectorAll('.gr-tab').forEach(function (tab) {
